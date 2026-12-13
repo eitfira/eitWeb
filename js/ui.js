@@ -175,7 +175,7 @@ function escapeHTML(value) {
   })[character]);
 }
 
-function calendarMarkup(person, records, monthDate, currentUid, requests) {
+function calendarMarkup(person, records, monthDate, currentUid, requests, allowPastChange) {
   const year = monthDate.getFullYear();
   const month = monthDate.getMonth();
   const firstDay = new Date(year, month, 1).getDay();
@@ -197,7 +197,7 @@ function calendarMarkup(person, records, monthDate, currentUid, requests) {
       .filter(Boolean)
       .join(" ");
     const label = `${person.name}, ${new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", year: "numeric" }).format(new Date(year, month, day))}: ${isDone ? "workout done" : "no workout recorded"}`;
-    const content = person.uid === currentUid && date < today
+    const content = allowPastChange && person.uid === currentUid && date < today
       ? `<button class="calendar-day-button" type="button" data-action="past-day" data-uid="${person.uid}" data-date="${date}" aria-label="Request a change for ${escapeHTML(label)}">${day}</button>`
       : `<span class="calendar-day-label">${day}</span>`;
     cells += `<span class="${classes}" role="gridcell" aria-label="${escapeHTML(label)}">${content}</span>`;
@@ -218,13 +218,13 @@ function calendarMarkup(person, records, monthDate, currentUid, requests) {
     </section>`;
 }
 
-function personCard(person, allRecords, currentUid, monthDate, busyUid, requests) {
+function personCard(person, allRecords, currentUid, monthDate, busyUid, requests, partnerView) {
   const records = allRecords.filter((record) => record.uid === person.uid && record.done);
   const today = localDateKey();
   const cycleCounts = cycleWorkoutCounts(allRecords, today);
   const doneToday = records.some((record) => record.date === today);
   const isCurrentUser = person.uid === currentUid;
-  const roleLabel = person.role === "me" ? "ME" : "HER";
+  const roleLabel = partnerView ? "PROGRESS" : "TODAY";
   const statusLabel = doneToday ? "Done today" : "Not yet";
   const cycleTotal = cycleCounts.get(person.uid) || 0;
   const allTimeTotal = totalWorkoutDays(records);
@@ -249,22 +249,21 @@ function personCard(person, allRecords, currentUid, monthDate, busyUid, requests
         <div class="metric"><span class="metric-value">${allTimeTotal}</span><span class="metric-label">Total days</span></div>
       </div>
       ${todayButton}
-      ${calendarMarkup(person, records, monthDate, currentUid, requests)}
+      ${calendarMarkup(person, records, monthDate, currentUid, requests, !partnerView && isCurrentUser)}
     </article>`;
 }
 
-export function renderDashboard({ container, people, records, currentUid, months, busyUid, notice, requests }) {
-  // Put the signed-in person's card first on desktop and mobile, while each
-  // profile keeps its permanent ME or HER identity label.
-  const orderedPeople = [...people].sort((first, second) => {
-    if (first.uid === currentUid) return -1;
-    if (second.uid === currentUid) return 1;
-    return 0;
-  });
+export function renderDashboard({ container, people, records, currentUid, months, busyUid, notice, requests, view = "home" }) {
+  const partnerView = view === "partner";
+  const visiblePeople = people.filter((person) => partnerView ? person.uid !== currentUid : person.uid === currentUid);
+  const partner = people.find((person) => person.uid !== currentUid);
+  const cycleTotal = partner ? cycleWorkoutCounts(records, localDateKey()).get(partner.uid) || 0 : 0;
+  const countBadge = document.getElementById("partner-cycle-count");
+  if (countBadge) countBadge.textContent = String(cycleTotal);
 
-  container.innerHTML = orderedPeople.map((person) => {
+  container.innerHTML = visiblePeople.map((person) => {
     const selectedMonth = months[person.uid] || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    return personCard(person, records, currentUid, selectedMonth, busyUid, requests);
+    return personCard(person, records, currentUid, selectedMonth, busyUid, requests, partnerView);
   }).join("");
 
   const noticeElement = document.getElementById("dashboard-notice");
