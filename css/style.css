@@ -199,6 +199,25 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .calendar-day.is-future { color: color-mix(in srgb, var(--ink-soft) 45%, transparent); }
 .calendar-legend { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; color: var(--ink-soft); font-size: 10px; }
 .legend-swatch { width: 9px; height: 9px; border-radius: 3px; background: var(--accent); }
+.calendar-day.has-request { box-shadow: inset 0 0 0 2px var(--gold); }
+.calendar-day-button { width: 100%; height: 100%; min-height: 29px; border: 0; border-radius: inherit; background: transparent; color: inherit; cursor: pointer; }
+.calendar-day-button:hover { background: var(--accent-wash); }
+.calendar-day.is-done .calendar-day-button { color: inherit; }
+.request-toggle { position: relative; font-size: 19px; }
+.request-count { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; display: grid; place-items: center; padding: 0 4px; border-radius: 50%; background: var(--rose); color: white; font-size: 10px; font-weight: 800; }
+.request-count[hidden] { display: none; }
+.requests-panel { position: fixed; z-index: 5; top: 70px; right: max(16px, calc((100vw - 1120px) / 2)); width: min(440px, calc(100vw - 32px)); max-height: min(78vh, 700px); overflow: auto; padding: 20px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
+.requests-panel[hidden] { display: none; }
+.requests-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.requests-header h2 { margin: 0 0 18px; font-family: Georgia, serif; font-weight: 500; }
+.requests-header .eyebrow { margin-bottom: 5px; }
+.requests-panel section { padding-top: 12px; border-top: 1px solid var(--line); }
+.requests-panel h3 { font-size: 13px; }
+.request-item { margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 13px; }
+.request-item p, .request-history, .requests-empty { color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
+.request-item div { display: flex; gap: 8px; }
+.request-item button { padding: 8px 12px; border: 0; border-radius: 9px; background: var(--accent-wash); color: var(--accent-strong); cursor: pointer; font-weight: 700; }
+.request-history { padding: 8px 0; border-bottom: 1px solid var(--line); }
 
 .notice { margin: 0 0 18px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--rose) 42%, var(--line)); border-radius: 12px; background: var(--rose-wash); color: var(--ink); font-size: 13px; line-height: 1.45; }
 .notice[hidden] { display: none; }
