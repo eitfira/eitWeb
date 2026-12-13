@@ -8,6 +8,9 @@ import {
   query,
   setDoc,
   where,
+  serverTimestamp,
+  updateDoc,
+  writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import { db, people } from "./firebase.js";
 
@@ -55,6 +58,41 @@ export function watchWorkouts(uids, onChange, onError) {
     (snapshot) => onChange(snapshot.docs.map((entry) => entry.data())),
     onError,
   );
+}
+
+// Past-day changes are proposed as inbox requests; only the other partner may decide.
+export function watchRequests(uid, onChange, onError) {
+  const entries = new Map();
+  let snapshots = 0;
+  const receive = (snapshot) => {
+    snapshot.docs.forEach((entry) => entries.set(entry.id, { id: entry.id, ...entry.data() }));
+    snapshots += 1;
+    if (snapshots >= 2) onChange([...entries.values()]);
+  };
+  const stopIncoming = onSnapshot(query(collection(db, "workoutRequests"), where("toUid", "==", uid)), receive, onError);
+  const stopOutgoing = onSnapshot(query(collection(db, "workoutRequests"), where("fromUid", "==", uid)), receive, onError);
+  return () => { stopIncoming(); stopOutgoing(); };
+}
+
+export async function requestPastChange({ fromUid, toUid, date, done }) {
+  const requestId = `${fromUid}_${date}`;
+  return setDoc(doc(db, "workoutRequests", requestId), {
+    fromUid, toUid, date, done, status: "pending", createdAt: serverTimestamp(),
+  });
+}
+
+export async function decidePastChange(request) {
+  const batch = writeBatch(db);
+  const requestRef = doc(db, "workoutRequests", request.id);
+  batch.update(requestRef, { status: "approved", applied: true, decidedAt: serverTimestamp() });
+  const workoutRef = doc(db, "workouts", `${request.fromUid}_${request.date}`);
+  if (request.done) batch.set(workoutRef, { uid: request.fromUid, date: request.date, done: true });
+  else batch.delete(workoutRef);
+  await batch.commit();
+}
+
+export async function declinePastChange(request) {
+  await updateDoc(doc(db, "workoutRequests", request.id), { status: "declined", applied: false, decidedAt: serverTimestamp() });
 }
 
 export async function markWorkout(uid, date = localDateKey()) {
