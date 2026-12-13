@@ -292,6 +292,14 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+@media (max-width: 360px) {
+  .brand { gap: 8px; font-size: 17px; }
+  .brand-mark { width: 30px; height: 30px; }
+  .topbar { padding-right: 12px; padding-left: 12px; }
+  .topbar-actions { gap: 5px; }
+  .signed-in-as { max-width: 54px; }
+  .icon-button { width: 36px; height: 36px; }
+}
 
 
 /* Motion layer: native momentum scrolling, masked hero reveal, scroll entrances,
