@@ -2,11 +2,104 @@
 import { cycleWorkoutCounts, localDateKey, totalWorkoutDays } from "./workouts.js";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+let motionInitialized = false;
+let motionReduced = false;
+let revealObserver = null;
+let scrollFrame = 0;
+let pointerFrame = 0;
+let pointerX = 0;
+let pointerY = 0;
+const revealedRoles = new Set();
+const magneticButtons = new WeakSet();
+
+// Use native scrolling and compositor-friendly transforms for motion.
+function initializeMotion() {
+  if (motionInitialized) return;
+  motionInitialized = true;
+  motionReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  if (motionReduced) return;
+
+  if ("IntersectionObserver" in window) {
+    revealObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const role = entry.target.dataset.role;
+        if (role) revealedRoles.add(role);
+        entry.target.classList.add("is-visible");
+        revealObserver.unobserve(entry.target);
+      }
+    }, { threshold: 0.12, rootMargin: "0px 0px -5% 0px" });
+  }
+
+  window.addEventListener("scroll", () => {
+    if (scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0;
+      const offset = -Math.min(46, window.scrollY * 0.035);
+      document.documentElement.style.setProperty("--bg-parallax", offset + "px");
+    });
+  }, { passive: true });
+
+  const hasFinePointer = window.matchMedia?.("(pointer: fine)").matches ?? false;
+  if (hasFinePointer) {
+    window.addEventListener("pointermove", (event) => {
+      if (event.pointerType !== "mouse") return;
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+      if (pointerFrame) return;
+      pointerFrame = requestAnimationFrame(() => {
+        pointerFrame = 0;
+        document.documentElement.style.setProperty("--pointer-x", pointerX + "px");
+        document.documentElement.style.setProperty("--pointer-y", pointerY + "px");
+      });
+    }, { passive: true });
+    initializeMagneticButtons(document);
+  }
+}
+
+function initializeMagneticButtons(root) {
+  if (motionReduced || !(window.matchMedia?.("(pointer: fine)").matches ?? false)) return;
+  for (const button of root.querySelectorAll(".primary-button")) {
+    if (magneticButtons.has(button)) continue;
+    magneticButtons.add(button);
+
+    button.addEventListener("pointermove", (event) => {
+      if (event.pointerType !== "mouse" || button.disabled) return;
+      const bounds = button.getBoundingClientRect();
+      const x = ((event.clientX - bounds.left - bounds.width / 2) / bounds.width) * 5;
+      const y = ((event.clientY - bounds.top - bounds.height / 2) / bounds.height) * 3;
+      button.classList.add("is-magnetic-active");
+      button.style.setProperty("--mag-x", x.toFixed(1) + "px");
+      button.style.setProperty("--mag-y", y.toFixed(1) + "px");
+    });
+
+    const returnToRest = () => {
+      button.classList.remove("is-magnetic-active");
+      button.style.setProperty("--mag-x", "0px");
+      button.style.setProperty("--mag-y", "0px");
+    };
+    button.addEventListener("pointerleave", returnToRest);
+    button.addEventListener("pointercancel", returnToRest);
+  }
+}
+
+function revealCards(container) {
+  if (!revealObserver) {
+    container.querySelectorAll(".person-card").forEach((card) => card.classList.add("is-visible"));
+    return;
+  }
+
+  revealObserver.disconnect();
+  for (const card of container.querySelectorAll(".person-card")) {
+    if (revealedRoles.has(card.dataset.role)) card.classList.add("is-visible");
+    else revealObserver.observe(card);
+  }
+}
 
 export function initializeTheme(button) {
   const saved = localStorage.getItem("eitWeb-theme");
   const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  setTheme(saved || "dark", button);
+  setTheme(saved || "dark", button);\n  initializeMotion();\n  initializeMagneticButtons(document);
   button.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     setTheme(next, button);
@@ -121,7 +214,7 @@ export function renderDashboard({ container, people, records, currentUid, months
 
   const noticeElement = document.getElementById("dashboard-notice");
   noticeElement.textContent = notice || "";
-  noticeElement.hidden = !notice;
+  noticeElement.hidden = !notice;\n  revealCards(container);\n  initializeMagneticButtons(container);
 }
 
 export function renderRequests({ container, requests, people, currentUid, busy }) {
