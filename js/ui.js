@@ -14,6 +14,7 @@ let pointerX = 0;
 let pointerY = 0;
 const revealedRoles = new Set();
 const magneticButtons = new WeakSet();
+const spotlightCards = new WeakSet();
 
 // Use native scrolling and compositor-friendly transforms for motion.
 function initializeMotion() {
@@ -137,6 +138,34 @@ function initializeMagneticButtons(root) {
   }
 }
 
+
+function initializeCardSpotlights(root) {
+  if (motionReduced || !(window.matchMedia?.("(pointer: fine)").matches ?? false)) return;
+  for (const card of root.querySelectorAll(".person-card, .insight-card")) {
+    if (spotlightCards.has(card)) continue;
+    const glow = card.querySelector(".card-spotlight");
+    if (!glow) continue;
+    spotlightCards.add(card);
+    let frame = 0;
+    let x = 0;
+    let y = 0;
+    card.addEventListener("pointermove", (event) => {
+      if (event.pointerType !== "mouse") return;
+      const bounds = card.getBoundingClientRect();
+      x = event.clientX - bounds.left;
+      y = event.clientY - bounds.top;
+      card.classList.add("is-spotlit");
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        glow.style.setProperty("--spotlight-x", x + "px");
+        glow.style.setProperty("--spotlight-y", y + "px");
+      });
+    }, { passive: true });
+    card.addEventListener("pointerleave", () => card.classList.remove("is-spotlit"));
+  }
+}
+
 function revealCards(container) {
   if (!revealObserver) {
     container.querySelectorAll(".person-card").forEach((card) => card.classList.add("is-visible"));
@@ -237,6 +266,8 @@ function personCard(person, allRecords, currentUid, monthDate, busyUid, requests
 
   return `
     <article class="person-card" data-role="${person.role}">
+      <span class="card-spotlight" aria-hidden="true"></span>
+      <span class="card-spotlight-border" aria-hidden="true"></span>
       <div class="person-heading">
         <div class="person-heading-copy">
           <p class="person-label">${roleLabel}</p>
@@ -244,13 +275,58 @@ function personCard(person, allRecords, currentUid, monthDate, busyUid, requests
         </div>
         <span class="today-pill ${doneToday ? "is-done" : ""}"><span class="pill-dot" aria-hidden="true"></span>${statusLabel}</span>
       </div>
-      <div class="metrics">
+      ${partnerView ? `<div class="metrics">
         <div class="metric"><span class="metric-value">${cycleTotal}</span><span class="metric-label">This cycle</span></div>
         <div class="metric"><span class="metric-value">${allTimeTotal}</span><span class="metric-label">Total days</span></div>
-      </div>
+      </div>` : `<div class="metrics metrics-single">
+        <div class="metric"><span class="metric-value">${allTimeTotal}</span><span class="metric-label">Total days</span></div>
+      </div>`}
       ${todayButton}
       ${calendarMarkup(person, records, monthDate, currentUid, requests, !partnerView && isCurrentUser)}
     </article>`;
+}
+
+
+function motivationBento(person, allRecords) {
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const todayKey = localDateKey(today);
+  const cycleTotal = cycleWorkoutCounts(allRecords, todayKey).get(person.uid) || 0;
+  const cycleProgress = Math.min(100, Math.round((cycleTotal / 15) * 100));
+  const completed = new Set(allRecords
+    .filter((record) => record.uid === person.uid && record.done)
+    .map((record) => record.date));
+  const recentDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - (6 - index));
+    const key = localDateKey(date);
+    const done = completed.has(key);
+    const label = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }).format(date);
+    const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(date).slice(0, 1);
+    return { key, date, done, label, weekday };
+  });
+  const weekCount = recentDays.filter((day) => day.done).length;
+  const weekMessage = weekCount === 0
+    ? "One small step is enough to begin."
+    : weekCount === 1
+      ? "You showed up once. Keep the rhythm going."
+      : `You showed up ${weekCount} times. Keep that rhythm going.`;
+  const weekMarkup = recentDays.map((day) => `<li class="week-day ${day.done ? "is-done" : ""}" aria-label="${escapeHTML(day.label)}: ${day.done ? "workout done" : "no workout recorded"}">
+      <span class="week-day-name" aria-hidden="true">${day.weekday}</span><span class="week-day-mark" aria-hidden="true">${day.done ? "✓" : ""}</span>
+    </li>`).join("");
+
+  return `<aside class="motivation-bento" aria-label="Your progress highlights">
+    <article class="insight-card cycle-insight">
+      <span class="card-spotlight" aria-hidden="true"></span><span class="card-spotlight-border" aria-hidden="true"></span>
+      <div class="insight-copy-wrap"><p class="eyebrow">This cycle</p><h3>Every mark moves you forward.</h3><p class="insight-copy">${cycleTotal} of 15 check-ins completed.</p></div>
+      <div class="cycle-ring" role="progressbar" aria-label="This cycle" aria-valuemin="0" aria-valuemax="15" aria-valuenow="${cycleTotal}" style="--cycle-progress: ${cycleProgress}%"><span><strong>${cycleTotal}</strong><small>/ 15</small></span></div>
+    </article>
+    <article class="insight-card week-insight">
+      <span class="card-spotlight" aria-hidden="true"></span><span class="card-spotlight-border" aria-hidden="true"></span>
+      <div><p class="eyebrow">The last 7 days</p><h3>${weekCount} of 7 check-ins</h3><p class="insight-copy">${weekMessage}</p></div>
+      <ul class="week-strip" aria-label="Workout activity for the last seven days">${weekMarkup}</ul>
+    </article>
+  </aside>`;
 }
 
 export function renderDashboard({ container, people, records, currentUid, months, busyUid, notice, requests, view = "home" }) {
@@ -261,16 +337,19 @@ export function renderDashboard({ container, people, records, currentUid, months
   const countBadge = document.getElementById("partner-cycle-count");
   if (countBadge) countBadge.textContent = String(cycleTotal);
 
-  container.innerHTML = visiblePeople.map((person) => {
+  const mainCard = visiblePeople.map((person) => {
     const selectedMonth = months[person.uid] || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     return personCard(person, records, currentUid, selectedMonth, busyUid, requests, partnerView);
   }).join("");
+  const ownPerson = people.find((person) => person.uid === currentUid);
+  container.innerHTML = mainCard + (!partnerView && ownPerson ? motivationBento(ownPerson, records) : "");
 
   const noticeElement = document.getElementById("dashboard-notice");
   noticeElement.textContent = notice || "";
   noticeElement.hidden = !notice;
   revealCards(container);
   initializeMagneticButtons(container);
+  initializeCardSpotlights(container);
 }
 
 export function renderRequests({ container, requests, people, currentUid, busy }) {
