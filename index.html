@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#08090d" />
     <meta name="description" content="A little workout progress, shared." />
-    <title>eitWeb — together, one day at a time</title>
+    <title>eitWeb — daily progress</title>
     <link rel="stylesheet" href="css/style.css" />
     <script type="module" src="js/app.js"></script>
   </head>
-  <body class="page page-dashboard">
+  <body class="page page-dashboard" data-view="home">
     <header class="topbar">
       <a class="brand" href="index.html" aria-label="eitWeb home">
         <span class="brand-mark" aria-hidden="true">e</span>
@@ -17,7 +17,9 @@
       </a>
       <div class="topbar-actions">
         <span class="signed-in-as" id="signed-in-as"></span>
-        <button class="icon-button request-toggle" id="requests-toggle" type="button" aria-label="Open past day requests" title="Past day requests">♧<span class="request-count" id="request-count" hidden></span></button>
+        <button class="icon-button partner-toggle" id="partner-toggle" type="button" aria-label="Open progress" title="Progress"><span aria-hidden="true">◉</span><span class="cycle-count" id="partner-cycle-count">0</span></button>
+        <a class="icon-button home-toggle" id="home-toggle" href="index.html" aria-label="Home" title="Home">⌂</a>
+        <button class="icon-button request-toggle" id="requests-toggle" type="button" aria-label="Open updates" title="Updates">♧<span class="request-count" id="request-count" hidden></span></button>
         <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch color theme">
           <span aria-hidden="true" class="theme-icon">☾</span>
         </button>
@@ -27,13 +29,18 @@
 
     <main class="dashboard-main">
       <section class="intro" aria-labelledby="page-title">
-        <p class="eyebrow">A little progress, together</p>
-        <h1 id="page-title"><span class="hero-line"><span class="hero-line-text">Show up for yourself.</span></span><span class="hero-line hero-accent"><span class="hero-line-text">Cheer each other on.</span></span></h1>
+        <p class="eyebrow" id="intro-eyebrow">Your daily progress</p>
+        <h1 id="page-title"><span class="hero-line"><span class="hero-line-text" id="hero-line-one">Show up for yourself.</span></span><span class="hero-line hero-accent"><span class="hero-line-text" id="hero-line-two">One day at a time.</span></span></h1>
         <p class="intro-copy">One check-in a day is all it takes.</p>
       </section>
 
       <p class="notice" id="dashboard-notice" role="status" aria-live="polite" hidden></p>
       <dialog class="requests-dialog" id="requests-panel" aria-labelledby="requests-title"></dialog>
+      <dialog class="access-dialog" id="progress-access" aria-label="Progress">
+        <form id="progress-access-form" autocomplete="off">
+          <input class="access-entry" id="progress-access-entry" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" enterkeyhint="go" autocomplete="off" aria-label="Entry" />
+        </form>
+      </dialog>
       <dialog class="past-day-dialog" id="past-day-dialog" aria-labelledby="past-day-title">
         <form method="dialog" class="dialog-close-form"><button class="icon-button dialog-close" value="cancel" aria-label="Close">×</button></form>
         <p class="eyebrow">A quick check with your partner</p>
