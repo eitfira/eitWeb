@@ -15,3 +15,5 @@ The preview accounts are `rabah@g.com` and `fidha@g.com`. Their profile document
 
 To deploy preview Firestore configuration manually, use Firebase CLI with the preview project:
 `firebase deploy --config firebase.preview.json --project eitweb-preview --only firestore,auth`.
+
+Vercel is linked to this repository with `main` as its production branch; pushes to `development` create preview deployments.
