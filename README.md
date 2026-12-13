@@ -11,7 +11,7 @@ A small shared workout tracker. It uses plain HTML, CSS, and browser JavaScript 
 - Keep `firebase.preview.json` and `firestore.preview.rules` separate from production `firebase.json` and `firestore.rules`.
 - Merge `development` into `main` only when the full change batch has been reviewed and tested.
 
-The preview accounts are `rabah@g.com` and `fidha@g.com`. Their profile documents in the preview database contain `name` and `partnerUid` fields so preview Firestore rules can confirm the pair.
+The preview accounts are `rabah@g.com` and `fidha@g.com`. Preview Firestore rules use the same permissions as production, restricted to those two preview account UIDs.
 
 To deploy preview Firestore configuration manually, use Firebase CLI with the preview project:
 `firebase deploy --config firebase.preview.json --project eitweb-preview --only firestore,auth`.
