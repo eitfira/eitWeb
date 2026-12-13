@@ -98,8 +98,9 @@ function revealCards(container) {
 
 export function initializeTheme(button) {
   const saved = localStorage.getItem("eitWeb-theme");
-  const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  setTheme(saved || "dark", button);\n  initializeMotion();\n  initializeMagneticButtons(document);
+  setTheme(saved || "dark", button);
+  initializeMotion();
+  initializeMagneticButtons(document);
   button.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     setTheme(next, button);
@@ -214,7 +215,9 @@ export function renderDashboard({ container, people, records, currentUid, months
 
   const noticeElement = document.getElementById("dashboard-notice");
   noticeElement.textContent = notice || "";
-  noticeElement.hidden = !notice;\n  revealCards(container);\n  initializeMagneticButtons(container);
+  noticeElement.hidden = !notice;
+  revealCards(container);
+  initializeMagneticButtons(container);
 }
 
 export function renderRequests({ container, requests, people, currentUid, busy }) {
