@@ -1,8 +1,8 @@
 // Dashboard startup, authorization checks, and click handling.
 import { observeAuth, signOutUser, friendlyAuthError } from "./auth.js";
 import { auth, people as configuredPeople } from "./firebase.js";
-import { loadPeople, localDateKey, markWorkout, undoWorkout, watchWorkouts } from "./workouts.js";
-import { changeMonth, initializeTheme, renderDashboard, showSetupError } from "./ui.js";
+import { loadPeople, localDateKey, markWorkout, undoWorkout, watchWorkouts, watchRequests, requestPastChange, decidePastChange, declinePastChange } from "./workouts.js";
+import { changeMonth, initializeTheme, renderDashboard, showSetupError, renderRequests } from "./ui.js";
 
 const cards = document.getElementById("people-grid");
 const signOutButton = document.getElementById("sign-out");
@@ -13,6 +13,9 @@ let records = [];
 let busyUid = null;
 let notice = "";
 let stopWatching = null;
+let stopRequests = null;
+let requests = [];
+let requestBusy = false;
 
 initializeTheme(document.getElementById("theme-toggle"));
 
@@ -40,6 +43,22 @@ cards.addEventListener("click", async (event) => {
   }
 
   if (button.dataset.action === "toggle") await toggleToday(button.dataset.uid);
+  if (button.dataset.action === "past-day") await askPastChange(button.dataset.uid, button.dataset.date);
+});
+
+const inbox = document.getElementById("requests-panel");
+document.getElementById("requests-toggle").addEventListener("click", () => { inbox.hidden = !inbox.hidden; });
+inbox.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-request]");
+  if (!button || requestBusy) return;
+  const item = requests.find((request) => request.id === button.dataset.request);
+  if (!item) return;
+  requestBusy = true; render();
+  try {
+    if (button.dataset.decision === "approve") await decidePastChange(item);
+    else await declinePastChange(item);
+  } catch (error) { setNotice(`Couldn’t update request: ${friendlyAuthError(error)}`); }
+  finally { requestBusy = false; }
 });
 
 observeAuth(async (user) => {
@@ -67,6 +86,8 @@ observeAuth(async (user) => {
       (nextRecords) => { records = nextRecords; render(); },
       (error) => setNotice(`Couldn’t load workouts: ${friendlyAuthError(error)}`),
     );
+    if (stopRequests) stopRequests();
+    stopRequests = watchRequests(user.uid, (items) => { requests = items; render(); }, (error) => setNotice(`Couldn’t load requests: ${friendlyAuthError(error)}`));
   } catch (error) {
     showSetupError(error.message || friendlyAuthError(error));
   }
@@ -74,7 +95,19 @@ observeAuth(async (user) => {
 
 function render() {
   if (!profiles.length || !currentUser) return;
-  renderDashboard({ container: cards, people: profiles, records, currentUid: currentUser.uid, months, busyUid, notice });
+  renderDashboard({ container: cards, people: profiles, records, currentUid: currentUser.uid, months, busyUid, notice, requests });
+  renderRequests({ container: inbox, requests, people: profiles, currentUid: currentUser.uid, busy: requestBusy });
+}
+
+async function askPastChange(uid, date) {
+  const ownPerson = profiles.find((person) => person.uid === uid);
+  if (uid !== currentUser.uid || !ownPerson || date >= localDateKey()) return;
+  const existing = records.some((record) => record.uid === uid && record.date === date && record.done);
+  if (!window.confirm(`Ask ${profiles.find((person) => person.uid !== uid)?.name} to ${existing ? "remove" : "mark"} your workout on ${date}?`)) return;
+  try {
+    await requestPastChange({ fromUid: uid, toUid: profiles.find((person) => person.uid !== uid).uid, date, done: !existing });
+    setNotice("Request sent. It will stay pending until your partner approves or declines it.");
+  } catch (error) { setNotice(`Couldn’t send request: ${friendlyAuthError(error)}`); }
 }
 
 function setNotice(message) {
