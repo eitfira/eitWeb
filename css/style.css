@@ -451,3 +451,99 @@ body[data-view="partner"] .partner-toggle { display: none; }
 }
 .access-entry:focus { border-color: rgba(255,122,36,.55); outline: none; box-shadow: 0 0 0 3px rgba(227,27,18,.1); }
 :root[data-theme="light"] .access-dialog { background: linear-gradient(145deg, rgba(255,255,255,.9), rgba(255,250,247,.94)); }
+
+/* Bento layout: the personal calendar pairs with two compact, encouraging insights. */
+.people-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 18px; align-items: stretch; }
+.person-card { min-width: 0; }
+.metrics-single { grid-template-columns: 1fr; }
+.motivation-bento { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; align-content: start; }
+.insight-card {
+  position: relative; min-width: 0; min-height: 232px; overflow: hidden; isolation: isolate;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 21px 19px;
+  border: 1px solid var(--line); border-radius: 22px;
+  background: linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.012) 54%), var(--surface);
+  box-shadow: var(--shadow), inset 0 1px rgba(255,255,255,.06);
+}
+.insight-card > :not(.card-spotlight):not(.card-spotlight-border) { position: relative; z-index: 1; }
+.cycle-insight { display: grid; grid-template-columns: minmax(0, 1fr) 76px; align-items: center; }
+.cycle-insight::before, .week-insight::before {
+  position: absolute; z-index: -1; top: -90px; right: -90px; width: 230px; height: 210px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(227,27,18,.15), rgba(255,122,36,.06) 45%, transparent 72%);
+  content: ""; pointer-events: none;
+}
+.week-insight::before { top: auto; right: auto; bottom: -140px; left: 20%; background: radial-gradient(circle, rgba(168,85,247,.12), rgba(227,27,18,.04) 52%, transparent 72%); }
+.insight-card .eyebrow { margin: 0 0 11px; font-size: 9px; }
+.insight-card h3 { margin: 0; font-size: clamp(17px, 1.7vw, 22px); font-weight: 680; letter-spacing: -.055em; line-height: 1.08; }
+.insight-copy { margin: 10px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.55; }
+.cycle-ring {
+  width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%;
+  background: conic-gradient(from -90deg, #ff7034 0%, #E31B12 var(--cycle-progress), rgba(255,255,255,.1) var(--cycle-progress), rgba(255,255,255,.1) 100%);
+  box-shadow: 0 0 23px rgba(227,27,18,.18);
+}
+.cycle-ring > span { width: 58px; height: 58px; display: flex; align-items: baseline; justify-content: center; gap: 2px; padding-top: 16px; border-radius: 50%; background: var(--surface); }
+.cycle-ring strong { color: var(--ink); font-size: 20px; font-weight: 760; letter-spacing: -.06em; line-height: 1; }
+.cycle-ring small { color: var(--ink-soft); font-size: 9px; }
+.week-insight { justify-content: flex-start; gap: 17px; }
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: auto 0 0; padding: 0; list-style: none; }
+.week-day { min-width: 0; display: grid; justify-items: center; gap: 8px; color: var(--ink-soft); font-size: 9px; font-weight: 700; }
+.week-day-mark { width: min(100%, 31px); aspect-ratio: 1; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.025); color: #fff; font-size: 12px; }
+.week-day.is-done .week-day-mark { border-color: rgba(255,122,36,.45); background: linear-gradient(145deg, #ff8438, #E31B12 74%, #9D0603); box-shadow: 0 0 14px rgba(227,27,18,.22); }
+.week-day-name { text-transform: uppercase; }
+
+:root[data-theme="light"] .insight-card { background: linear-gradient(145deg, rgba(255,255,255,.95), rgba(255,250,247,.84)); }
+:root[data-theme="light"] .cycle-ring > span { background: var(--surface); }
+
+/* A local cursor glow follows the pointer across the glass and softly lifts card edges. */
+.card-spotlight {
+  position: absolute; z-index: 0; top: 0; left: 0; width: 390px; height: 390px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,122,36,.16) 0%, rgba(227,27,18,.08) 35%, rgba(168,85,247,.035) 55%, transparent 73%);
+  opacity: 0; pointer-events: none;
+  transform: translate3d(var(--spotlight-x, 0px), var(--spotlight-y, 0px), 0) translate(-50%, -50%);
+  transition: opacity .22s ease; will-change: transform;
+}
+.card-spotlight-border {
+  position: absolute; z-index: 2; inset: 0; border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255,122,36,.4), inset 0 0 28px rgba(227,27,18,.07);
+  opacity: 0; pointer-events: none; transition: opacity .22s ease;
+}
+.person-card > .card-spotlight, .insight-card > .card-spotlight { position: absolute; }
+.person-card > .card-spotlight { z-index: 0; }
+.person-card > .card-spotlight-border { z-index: 2; }
+.insight-card > .card-spotlight { z-index: 0; }
+.insight-card > .card-spotlight-border { z-index: 2; }
+.person-card.is-spotlit > .card-spotlight, .insight-card.is-spotlit > .card-spotlight,
+.person-card.is-spotlit > .card-spotlight-border, .insight-card.is-spotlit > .card-spotlight-border { opacity: 1; }
+
+/* Updated, recognizable navigation controls. */
+.partner-toggle { width: 44px; min-width: 44px; padding: 0; border-color: rgba(255,111,47,.24); background: rgba(227,27,18,.055); }
+.partner-toggle .cycle-count {
+  min-width: 0; color: #ff7138; font-size: 15px; font-weight: 850; line-height: 1;
+  text-shadow: 0 0 7px rgba(255,91,42,.82), 0 0 17px rgba(227,27,18,.62);
+}
+.partner-toggle:hover { border-color: rgba(255,122,36,.7); background: rgba(227,27,18,.12); box-shadow: 0 0 22px rgba(227,27,18,.22); }
+.nav-icon { width: 19px; height: 19px; display: block; }
+.request-toggle { position: relative; }
+.access-field { position: relative; }
+.access-entry { padding-right: 55px; }
+.access-submit {
+  position: absolute; top: 7px; right: 7px; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 1px solid rgba(255,143,90,.35); border-radius: 12px;
+  background: linear-gradient(105deg, #9D0603, #E31B12 55%, #ff702e); color: #fff8f3; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(227,27,18,.2), inset 0 1px rgba(255,255,255,.2);
+}
+.access-submit svg { width: 19px; height: 19px; }
+.access-submit:hover { filter: brightness(1.08); }
+.access-submit:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+@media (max-width: 900px) {
+  .people-grid { grid-template-columns: minmax(0, 1fr); max-width: 800px; margin: 0 auto; }
+  .motivation-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 460px) {
+  .motivation-bento { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .insight-card { min-height: 190px; padding: 19px; }
+  .cycle-insight { grid-template-columns: minmax(0, 1fr) 72px; }
+}
+@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .card-spotlight, .card-spotlight-border { display: none; }
+}
