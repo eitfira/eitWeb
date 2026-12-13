@@ -6,7 +6,7 @@ const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export function initializeTheme(button) {
   const saved = localStorage.getItem("eitWeb-theme");
   const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  setTheme(saved || (prefersDark ? "dark" : "light"), button);
+  setTheme(saved || "dark", button);
   button.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     setTheme(next, button);
