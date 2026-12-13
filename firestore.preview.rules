@@ -1,0 +1,112 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function isPaired(uid) {
+      return exists(profilePath(uid))
+        && get(profilePath(uid)).data.partnerUid is string
+        && exists(profilePath(get(profilePath(uid)).data.partnerUid))
+        && get(profilePath(get(profilePath(uid)).data.partnerUid)).data.partnerUid == uid;
+    }
+
+    function partnerOf(uid) {
+      return get(profilePath(uid)).data.partnerUid;
+    }
+
+    function isCoupleMember() {
+      return signedIn() && isPaired(request.auth.uid);
+    }
+
+    function todayKey() {
+      let time = request.time;
+      return string(time.year()) + '-'
+        + (time.month() < 10 ? '0' : '') + string(time.month()) + '-'
+        + (time.day() < 10 ? '0' : '') + string(time.day());
+    }
+
+    function approvedRequest(workoutId, ownerUid, date, desiredDone) {
+      let requestDoc = getAfter(/databases/$(database)/documents/workoutRequests/$(workoutId));
+      return requestDoc.data.status == 'approved'
+        && requestDoc.data.applied == true
+        && requestDoc.data.fromUid == ownerUid
+        && requestDoc.data.date == date
+        && requestDoc.data.done == desiredDone
+        && requestDoc.data.toUid == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow read: if isCoupleMember()
+        && (userId == request.auth.uid || userId == partnerOf(request.auth.uid));
+      allow write: if false;
+    }
+
+    match /workouts/{workoutId} {
+      allow read: if isCoupleMember();
+
+      allow create: if isCoupleMember()
+        && request.resource.data.keys().hasAll(['uid', 'date', 'done'])
+        && request.resource.data.keys().hasOnly(['uid', 'date', 'done'])
+        && request.resource.data.done == true
+        && workoutId == request.resource.data.uid + '_' + request.resource.data.date
+        && ((request.resource.data.uid == request.auth.uid
+          && request.resource.data.date == todayKey())
+          || approvedRequest(workoutId, request.resource.data.uid, request.resource.data.date, true));
+
+      allow update: if false;
+
+      allow delete: if isCoupleMember()
+        && workoutId == resource.data.uid + '_' + resource.data.date
+        && ((resource.data.uid == request.auth.uid && resource.data.date == todayKey())
+          || (resource.data.uid != request.auth.uid
+            && approvedRequest(workoutId, resource.data.uid, resource.data.date, false)));
+    }
+
+    match /workoutRequests/{requestId} {
+      allow read: if isCoupleMember()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+
+      allow create: if isCoupleMember()
+        && request.resource.data.keys().hasAll(['fromUid', 'toUid', 'date', 'done', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'date', 'done', 'status', 'createdAt'])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid == partnerOf(request.auth.uid)
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && request.resource.data.date <= todayKey()
+        && requestId == request.auth.uid + '_' + request.resource.data.date
+        && request.resource.data.status == 'pending'
+        && request.resource.data.done is bool;
+
+      allow update: if isCoupleMember() && (
+        (resource.data.status == 'pending'
+          && resource.data.toUid == request.auth.uid
+          && request.resource.data.status in ['approved', 'declined']
+          && request.resource.data.fromUid == resource.data.fromUid
+          && request.resource.data.toUid == resource.data.toUid
+          && request.resource.data.date == resource.data.date
+          && request.resource.data.done == resource.data.done
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.applied == (request.resource.data.status == 'approved')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'applied', 'decidedAt']))
+        || (resource.data.status in ['approved', 'declined']
+          && resource.data.fromUid == request.auth.uid
+          && request.resource.data.keys().hasAll(['fromUid', 'toUid', 'date', 'done', 'status', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'date', 'done', 'status', 'createdAt'])
+          && request.resource.data.fromUid == resource.data.fromUid
+          && request.resource.data.toUid == resource.data.toUid
+          && request.resource.data.date == resource.data.date
+          && request.resource.data.done is bool
+          && request.resource.data.status == 'pending')
+      );
+
+      allow delete: if false;
+    }
+  }
+}
