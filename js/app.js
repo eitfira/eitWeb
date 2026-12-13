@@ -19,6 +19,7 @@ let requestBusy = false;
 let pendingPastChange = null;
 let noticeTimer = null;
 const pastDayDialog = document.getElementById("past-day-dialog");
+const pastDayStatus = document.getElementById("past-day-status");
 
 initializeTheme(document.getElementById("theme-toggle"));
 
@@ -140,26 +141,56 @@ async function askPastChange(uid, date) {
   }
   const partnerName = profiles.find((person) => person.uid !== uid)?.name || "your partner";
   pendingPastChange = { uid, date, done: !existing };
+  pastDayStatus.hidden = true;
+  pastDayStatus.textContent = "";
   document.getElementById("past-day-copy").textContent = `Ask ${partnerName} to ${existing ? "remove" : "mark"} your workout for ${formatDate(date)}? They can approve or decline it whenever they’re ready.`;
-  document.getElementById("past-day-send").textContent = `Ask to ${existing ? "remove" : "mark"}`;
+  const sendButton = document.getElementById("past-day-send");
+  sendButton.textContent = `Ask to ${existing ? "remove" : "mark"}`;
+  sendButton.disabled = false;
   if (!pastDayDialog.open) pastDayDialog.showModal();
 }
 
 document.getElementById("past-day-cancel").addEventListener("click", () => pastDayDialog.close());
+pastDayDialog.addEventListener("close", () => {
+  if (!requestBusy) pendingPastChange = null;
+});
 document.getElementById("past-day-send").addEventListener("click", async (event) => {
   if (!pendingPastChange || requestBusy) return;
+  const button = event.currentTarget;
+  const change = pendingPastChange;
   requestBusy = true;
-  event.currentTarget.disabled = true;
+  button.disabled = true;
+  button.textContent = "Sending…";
+  pastDayStatus.hidden = false;
+  pastDayStatus.textContent = "Sending your request…";
+  let timeoutId;
   try {
-    const { uid, date, done } = pendingPastChange;
-    await requestPastChange({ fromUid: uid, toUid: profiles.find((person) => person.uid !== uid).uid, date, done });
+    const write = requestPastChange({
+      fromUid: change.uid,
+      toUid: profiles.find((person) => person.uid !== change.uid).uid,
+      date: change.date,
+      done: change.done,
+    });
+    await Promise.race([
+      write,
+      new Promise((_, reject) => {
+        timeoutId = window.setTimeout(() => reject(new Error("request-timeout")), 12000);
+      }),
+    ]);
+    pendingPastChange = null;
     pastDayDialog.close();
     setNotice("Request sent. It will stay pending until your partner decides.", 5000);
-  } catch (error) { setNotice(`Couldn’t send request: ${friendlyAuthError(error)}`); }
+  } catch (error) {
+    pastDayStatus.textContent = error?.message === "request-timeout"
+      ? "This is taking longer than expected. Check your connection and your Requests menu before trying again."
+      : `Couldn’t send the request: ${friendlyAuthError(error)}`;
+    pastDayStatus.hidden = false;
+  }
   finally {
+    window.clearTimeout(timeoutId);
     requestBusy = false;
-    pendingPastChange = null;
-    event.currentTarget.disabled = false;
+    button.disabled = false;
+    button.textContent = `Ask to ${change.done ? "mark" : "remove"}`;
   }
 });
 
