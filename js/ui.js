@@ -6,6 +6,9 @@ let motionInitialized = false;
 let motionReduced = false;
 let revealObserver = null;
 let scrollFrame = 0;
+let wheelFrame = 0;
+let wheelCurrent = 0;
+let wheelTarget = 0;
 let pointerFrame = 0;
 let pointerX = 0;
 let pointerY = 0;
@@ -18,6 +21,8 @@ function initializeMotion() {
   motionInitialized = true;
   motionReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   if (motionReduced) return;
+
+  initializeInertiaScrolling();
 
   if ("IntersectionObserver" in window) {
     revealObserver = new IntersectionObserver((entries) => {
@@ -55,6 +60,51 @@ function initializeMotion() {
     }, { passive: true });
     initializeMagneticButtons(document);
   }
+}
+
+function initializeInertiaScrolling() {
+  // Add gentle wheel easing on mouse/trackpad desktops. Touch devices keep their
+  // native momentum scrolling, which is more responsive and battery efficient.
+  if (motionReduced || !(window.matchMedia?.("(pointer: fine)").matches ?? false)) return;
+
+  wheelCurrent = window.scrollY;
+  wheelTarget = wheelCurrent;
+
+  const animateWheel = () => {
+    const distance = wheelTarget - wheelCurrent;
+    wheelCurrent += distance * 0.16;
+    window.scrollTo(0, wheelCurrent);
+
+    if (Math.abs(distance) < 0.6) {
+      wheelCurrent = wheelTarget;
+      window.scrollTo(0, wheelTarget);
+      document.documentElement.classList.remove("is-wheel-smoothing");
+      wheelFrame = 0;
+      return;
+    }
+    wheelFrame = requestAnimationFrame(animateWheel);
+  };
+
+  window.addEventListener("wheel", (event) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || Math.abs(event.deltaY) < 0.1) return;
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    if (event.target instanceof Element && event.target.closest("dialog[open], input, textarea, select, [contenteditable='true']")) return;
+
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? window.innerHeight
+        : 1;
+    const maximum = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const nextTarget = Math.min(maximum, Math.max(0, wheelTarget + event.deltaY * unit));
+    if (nextTarget === wheelTarget) return;
+
+    event.preventDefault();
+    wheelTarget = nextTarget;
+    if (!wheelFrame) {
+      wheelCurrent = window.scrollY;
+      document.documentElement.classList.add("is-wheel-smoothing");
+      wheelFrame = requestAnimationFrame(animateWheel);
+    }
+  }, { passive: false });
 }
 
 function initializeMagneticButtons(root) {
