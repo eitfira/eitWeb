@@ -4,6 +4,24 @@ import { auth, people as configuredPeople } from "./firebase.js";
 import { loadPeople, localDateKey, markWorkout, undoWorkout, watchWorkouts, watchRequests, requestPastChange, decidePastChange, declinePastChange } from "./workouts.js";
 import { changeMonth, initializeTheme, renderDashboard, showSetupError, renderRequests } from "./ui.js";
 
+const ACCESS_GRANTED_KEY = "eitWeb-progress-access";
+const partnerViewRequested = new URLSearchParams(window.location.search).get("view") === "partner";
+let accessGranted = false;
+try {
+  accessGranted = sessionStorage.getItem(ACCESS_GRANTED_KEY) === "1";
+  sessionStorage.removeItem(ACCESS_GRANTED_KEY);
+} catch {
+  // If storage is unavailable, the private view stays closed.
+}
+const partnerView = partnerViewRequested && accessGranted;
+document.body.dataset.view = partnerView ? "partner" : "home";
+if (partnerViewRequested && !accessGranted) window.location.replace("index.html");
+if (partnerView) {
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) window.location.replace("index.html");
+  });
+}
+
 const cards = document.getElementById("people-grid");
 const signOutButton = document.getElementById("sign-out");
 const months = {};
@@ -22,6 +40,31 @@ const pastDayDialog = document.getElementById("past-day-dialog");
 const pastDayStatus = document.getElementById("past-day-status");
 
 initializeTheme(document.getElementById("theme-toggle"));
+
+const accessDialog = document.getElementById("progress-access");
+const accessForm = document.getElementById("progress-access-form");
+const accessEntry = document.getElementById("progress-access-entry");
+
+document.getElementById("partner-toggle").addEventListener("click", () => {
+  accessEntry.value = "";
+  if (typeof accessDialog.showModal === "function") accessDialog.showModal();
+  else accessDialog.setAttribute("open", "");
+  accessEntry.focus();
+});
+accessDialog.addEventListener("click", (event) => {
+  if (event.target === accessDialog) accessDialog.close();
+});
+accessDialog.addEventListener("close", () => { accessEntry.value = ""; });
+accessForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (accessEntry.value === "2007") {
+    try { sessionStorage.setItem(ACCESS_GRANTED_KEY, "1"); }
+    catch { window.location.replace("index.html"); return; }
+    window.location.replace("index.html?view=partner");
+  } else {
+    window.location.replace("index.html");
+  }
+});
 
 signOutButton.addEventListener("click", async () => {
   signOutButton.disabled = true;
@@ -128,7 +171,7 @@ observeAuth(async (user) => {
 
 function render() {
   if (!profiles.length || !currentUser) return;
-  renderDashboard({ container: cards, people: profiles, records, currentUid: currentUser.uid, months, busyUid, notice, requests });
+  renderDashboard({ container: cards, people: profiles, records, currentUid: currentUser.uid, months, busyUid, notice, requests, view: partnerView ? "partner" : "home" });
   renderRequests({ container: inbox, requests, people: profiles, currentUid: currentUser.uid, busy: requestBusy });
 }
 
