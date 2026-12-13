@@ -27,7 +27,7 @@ function escapeHTML(value) {
   })[character]);
 }
 
-function calendarMarkup(person, records, monthDate) {
+function calendarMarkup(person, records, monthDate, currentUid, requests) {
   const year = monthDate.getFullYear();
   const month = monthDate.getMonth();
   const firstDay = new Date(year, month, 1).getDay();
@@ -44,11 +44,15 @@ function calendarMarkup(person, records, monthDate) {
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = localDateKey(new Date(year, month, day));
     const isDone = completed.has(date);
-    const classes = ["calendar-day", isDone ? "is-done" : "", date === today ? "is-today" : "", date > today ? "is-future" : ""]
+    const pending = requests.some((request) => request.fromUid === person.uid && request.date === date && request.status === "pending");
+    const classes = ["calendar-day", isDone ? "is-done" : "", date === today ? "is-today" : "", date > today ? "is-future" : "", pending ? "has-request" : ""]
       .filter(Boolean)
       .join(" ");
     const label = `${person.name}, ${new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", year: "numeric" }).format(new Date(year, month, day))}: ${isDone ? "workout done" : "no workout recorded"}`;
-    cells += `<span class="${classes}" role="gridcell" aria-label="${escapeHTML(label)}">${day}</span>`;
+    const content = person.uid === currentUid && date < today
+      ? `<button class="calendar-day-button" type="button" data-action="past-day" data-uid="${person.uid}" data-date="${date}" aria-label="Request a change for ${escapeHTML(label)}">${day}</button>`
+      : `<span class="calendar-day-label">${day}</span>`;
+    cells += `<span class="${classes}" role="gridcell" aria-label="${escapeHTML(label)}">${content}</span>`;
   }
 
   return `
@@ -66,7 +70,7 @@ function calendarMarkup(person, records, monthDate) {
     </section>`;
 }
 
-function personCard(person, allRecords, currentUid, monthDate, busyUid) {
+function personCard(person, allRecords, currentUid, monthDate, busyUid, requests) {
   const records = allRecords.filter((record) => record.uid === person.uid && record.done);
   const today = localDateKey();
   const doneToday = records.some((record) => record.date === today);
@@ -96,11 +100,11 @@ function personCard(person, allRecords, currentUid, monthDate, busyUid) {
         <div class="metric"><span class="metric-value">${monthTotal}</span><span class="metric-label">This month</span></div>
       </div>
       ${todayButton}
-      ${calendarMarkup(person, records, monthDate)}
+      ${calendarMarkup(person, records, monthDate, currentUid, requests)}
     </article>`;
 }
 
-export function renderDashboard({ container, people, records, currentUid, months, busyUid, notice }) {
+export function renderDashboard({ container, people, records, currentUid, months, busyUid, notice, requests }) {
   // Put the signed-in person's card first on desktop and mobile, while each
   // profile keeps its permanent ME or HER identity label.
   const orderedPeople = [...people].sort((first, second) => {
@@ -111,12 +115,26 @@ export function renderDashboard({ container, people, records, currentUid, months
 
   container.innerHTML = orderedPeople.map((person) => {
     const selectedMonth = months[person.uid] || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    return personCard(person, records, currentUid, selectedMonth, busyUid);
+    return personCard(person, records, currentUid, selectedMonth, busyUid, requests);
   }).join("");
 
   const noticeElement = document.getElementById("dashboard-notice");
   noticeElement.textContent = notice || "";
   noticeElement.hidden = !notice;
+}
+
+export function renderRequests({ container, requests, people, currentUid, busy }) {
+  const pending = requests.filter((request) => request.status === "pending");
+  const senderName = (uid) => people.find((person) => person.uid === uid)?.name || "Your partner";
+  const badge = document.getElementById("request-count");
+  badge.textContent = pending.length ? String(pending.length) : "";
+  badge.hidden = pending.length === 0;
+  const received = pending.filter((request) => request.toUid === currentUid);
+  const sent = requests.filter((request) => request.fromUid === currentUid).sort((a,b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  container.innerHTML = `<div class="requests-header"><div><p class="eyebrow">Shared decisions</p><h2>Past day requests</h2></div><button class="icon-button" type="button" id="close-requests" aria-label="Close requests">×</button></div>
+    <section><h3>Needs your decision ${received.length ? `(${received.length})` : ""}</h3>${received.length ? received.map((item) => `<article class="request-item"><p><strong>${escapeHTML(senderName(item.fromUid))}</strong> asks to ${item.done ? "mark" : "remove"} the workout for <strong>${escapeHTML(item.date)}</strong>.</p><div><button type="button" data-request="${item.id}" data-decision="approve" ${busy ? "disabled" : ""}>Approve</button><button type="button" data-request="${item.id}" data-decision="decline" ${busy ? "disabled" : ""}>Decline</button></div></article>`).join("") : `<p class="requests-empty">No requests waiting for you.</p>`}</section>
+    <section><h3>Your requests</h3>${sent.length ? sent.map((item) => `<p class="request-history">${escapeHTML(item.date)} · ${item.done ? "Mark workout" : "Remove workout"} · <span>${item.status === "pending" ? `Waiting for ${escapeHTML(senderName(item.toUid))}` : escapeHTML(item.status)}</span></p>`).join("") : `<p class="requests-empty">Requests you send will appear here.</p>`}</section>`;
+  container.querySelector("#close-requests").addEventListener("click", () => { container.hidden = true; });
 }
 
 export function changeMonth(monthDate, delta) {
