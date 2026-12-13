@@ -63,14 +63,24 @@ export function watchWorkouts(uids, onChange, onError) {
 // Past-day changes are proposed as inbox requests; only the other partner may decide.
 export function watchRequests(uid, onChange, onError) {
   const entries = new Map();
+  const pendingWrites = new Set();
   let snapshots = 0;
   const receive = (snapshot) => {
     snapshot.docs.forEach((entry) => {
-      // Ignore optimistic local writes. Approval notices must reflect server-confirmed decisions.
-      if (!entry.metadata.hasPendingWrites) entries.set(entry.id, { id: entry.id, ...entry.data() });
+      // Hide locally optimistic values until Firestore confirms them. If a
+      // request already had an older approved/declined value, leaving that
+      // cached value visible here could trigger a false approval notice.
+      if (entry.metadata.hasPendingWrites) {
+        pendingWrites.add(entry.id);
+      } else {
+        pendingWrites.delete(entry.id);
+        entries.set(entry.id, { id: entry.id, ...entry.data() });
+      }
     });
     snapshots += 1;
-    if (snapshots >= 2) onChange([...entries.values()]);
+    if (snapshots >= 2) {
+      onChange([...entries.values()].filter((entry) => !pendingWrites.has(entry.id)));
+    }
   };
   const options = { includeMetadataChanges: true };
   const stopIncoming = onSnapshot(query(collection(db, "workoutRequests"), where("toUid", "==", uid)), options, receive, onError);
