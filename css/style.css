@@ -218,10 +218,9 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .requests-dialog section { padding-top: 12px; border-top: 1px solid var(--line); }
 .requests-dialog h3 { font-size: 13px; }
 .request-item { margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 13px; }
-.request-item p, .request-history, .requests-empty { color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
+.request-item p, .requests-empty { color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
 .request-item div { display: flex; gap: 8px; }
 .request-item button { padding: 8px 12px; border: 0; border-radius: 9px; background: var(--accent-wash); color: var(--accent-strong); cursor: pointer; font-weight: 700; }
-.request-history { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .dialog-close-form { position: absolute; top: 17px; right: 17px; margin: 0; }
 .dialog-close { font-size: 20px; }
 .past-day-dialog { position: fixed; inset: 0; width: min(100% - 32px, 440px); margin: auto; padding: 32px; }
