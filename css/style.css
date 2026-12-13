@@ -292,3 +292,110 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Motion layer: native momentum scrolling, masked hero reveal, scroll entrances,
+   low-cost pointer effects, and transform-only parallax. */
+html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+body::before { transform: translate3d(0, var(--bg-parallax, 0px), 0); }
+body::after {
+  position: fixed;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  width: 36rem;
+  height: 36rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 95, 48, .12) 0%, rgba(227, 27, 18, .055) 34%, rgba(91, 49, 146, .035) 52%, transparent 72%);
+  content: "";
+  pointer-events: none;
+  transform: translate3d(var(--pointer-x, 50vw), var(--pointer-y, 50vh), 0) translate(-50%, -50%);
+  will-change: transform;
+}
+.dashboard-main, .login-main { position: relative; z-index: 1; }
+
+.intro h1 { overflow: visible; }
+.intro h1 .hero-line {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  background: none;
+  background-clip: border-box;
+  -webkit-background-clip: border-box;
+  line-height: 1.08;
+}
+.intro h1 .hero-line-text {
+  display: inline-block;
+  color: var(--ink);
+  background: none;
+  background-clip: border-box;
+  -webkit-background-clip: border-box;
+  animation: hero-line-reveal .92s cubic-bezier(.16, 1, .3, 1) both;
+}
+.intro h1 .hero-accent .hero-line-text {
+  color: transparent;
+  background: linear-gradient(95deg, #ffb347 0%, #ff6938 37%, #E31B12 70%, #b34bf4 112%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation-delay: .08s;
+}
+@keyframes hero-line-reveal {
+  from { transform: translate3d(0, 105%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+.person-card {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0) scale(.96);
+  transition: opacity .82s cubic-bezier(.16, 1, .3, 1), transform .82s cubic-bezier(.16, 1, .3, 1);
+  will-change: opacity, transform;
+}
+.person-card:nth-child(2) { transition-delay: .1s; }
+.person-card.is-visible { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+
+.primary-button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
+  transition: filter 170ms ease, opacity 170ms ease, box-shadow 170ms ease, border-color 170ms ease;
+  will-change: transform;
+}
+.primary-button:not(.is-magnetic-active) {
+  transition: transform .46s cubic-bezier(.16, 1, .3, 1), filter 170ms ease, opacity 170ms ease, box-shadow 170ms ease, border-color 170ms ease;
+}
+.primary-button > * { position: relative; z-index: 1; }
+.primary-button::after {
+  position: absolute;
+  z-index: 0;
+  top: -80%;
+  bottom: -80%;
+  left: -55%;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.31), transparent);
+  content: "";
+  pointer-events: none;
+  transform: translate3d(-160%, 0, 0) skewX(-18deg);
+}
+.primary-button:hover:not(:disabled)::after { animation: button-shimmer .78s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes button-shimmer {
+  from { transform: translate3d(-160%, 0, 0) skewX(-18deg); }
+  to { transform: translate3d(510%, 0, 0) skewX(-18deg); }
+}
+.primary-button:hover:not(:disabled), .primary-button:active:not(:disabled) {
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
+}
+
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  body::after { opacity: 1; }
+}
+@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+  body::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .intro h1 .hero-line-text { animation: none; transform: none; }
+  .person-card { opacity: 1; transform: none; transition: none; will-change: auto; }
+  .primary-button, .primary-button:not(.is-magnetic-active) { transform: none; transition: none; will-change: auto; }
+  .primary-button::after { display: none; }
+}
