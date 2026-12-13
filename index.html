@@ -17,9 +17,12 @@
       </a>
       <div class="topbar-actions">
         <span class="signed-in-as" id="signed-in-as"></span>
-        <button class="icon-button partner-toggle" id="partner-toggle" type="button" aria-label="Open progress" title="Progress"><span aria-hidden="true">◉</span><span class="cycle-count" id="partner-cycle-count">0</span></button>
+        <button class="icon-button partner-toggle" id="partner-toggle" type="button" aria-label="Open progress" title="Progress"><span class="cycle-count" id="partner-cycle-count">0</span></button>
         <a class="icon-button home-toggle" id="home-toggle" href="index.html" aria-label="Home" title="Home">⌂</a>
-        <button class="icon-button request-toggle" id="requests-toggle" type="button" aria-label="Open updates" title="Updates">♧<span class="request-count" id="request-count" hidden></span></button>
+        <button class="icon-button request-toggle" id="requests-toggle" type="button" aria-label="Open updates" title="Updates">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+          <span class="request-count" id="request-count" hidden></span>
+        </button>
         <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch color theme">
           <span aria-hidden="true" class="theme-icon">☾</span>
         </button>
@@ -38,7 +41,10 @@
       <dialog class="requests-dialog" id="requests-panel" aria-labelledby="requests-title"></dialog>
       <dialog class="access-dialog" id="progress-access" aria-label="Progress">
         <form id="progress-access-form" autocomplete="off">
-          <input class="access-entry" id="progress-access-entry" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" enterkeyhint="go" autocomplete="off" aria-label="Entry" />
+          <div class="access-field">
+            <input class="access-entry" id="progress-access-entry" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" enterkeyhint="go" autocomplete="off" aria-label="Entry" />
+            <button class="access-submit" type="submit" aria-label="Continue"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
+          </div>
         </form>
       </dialog>
       <dialog class="past-day-dialog" id="past-day-dialog" aria-labelledby="past-day-title">
