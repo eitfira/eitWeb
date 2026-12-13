@@ -318,12 +318,12 @@ function motivationBento(person, allRecords) {
   return `<aside class="motivation-bento" aria-label="Your progress highlights">
     <article class="insight-card cycle-insight">
       <span class="card-spotlight" aria-hidden="true"></span><span class="card-spotlight-border" aria-hidden="true"></span>
-      <div class="insight-copy-wrap"><p class="eyebrow">This cycle</p><h3>Every mark moves you forward.</h3><p class="insight-copy">${cycleTotal} of 15 check-ins completed.</p></div>
+      <div class="insight-copy-wrap"><p class="eyebrow">This cycle</p><h3>Every mark moves you forward.</h3><p class="insight-copy">Small steps build a strong rhythm.</p></div>
       <div class="cycle-ring" role="progressbar" aria-label="This cycle" aria-valuemin="0" aria-valuemax="15" aria-valuenow="${cycleTotal}" style="--cycle-progress: ${cycleProgress}%"><span><strong>${cycleTotal}</strong><small>/ 15</small></span></div>
     </article>
     <article class="insight-card week-insight">
       <span class="card-spotlight" aria-hidden="true"></span><span class="card-spotlight-border" aria-hidden="true"></span>
-      <div><p class="eyebrow">The last 7 days</p><h3>${weekCount} of 7 check-ins</h3><p class="insight-copy">${weekMessage}</p></div>
+      <div><p class="eyebrow">The last 7 days</p><h3>Your week at a glance.</h3><p class="insight-copy">${weekMessage}</p></div>
       <ul class="week-strip" aria-label="Workout activity for the last seven days">${weekMarkup}</ul>
     </article>
   </aside>`;
