@@ -27,6 +27,11 @@ export function friendlyAuthError(error) {
     "auth/too-many-requests": "There have been too many attempts. Please wait a little and try again.",
     "auth/network-request-failed": "Couldn’t reach Firebase. Check your internet connection and try again.",
     "auth/operation-not-allowed": "Email and password sign-in is not enabled in Firebase yet.",
+    "permission-denied": "Firestore blocked this save under its security rules. Check that this is your own workout for today; if so, the deployed rules may not match the app’s local date.",
+    "unavailable": "Firebase is temporarily unreachable. Check your internet connection and try again.",
+    "deadline-exceeded": "Firebase took too long to save this workout. Check your connection, then try again.",
+    "unauthenticated": "Your sign-in session expired. Sign out and sign in again.",
+    "resource-exhausted": "Firebase has reached a usage limit. Try again later.",
   };
   return messages[error?.code] || "Something went wrong. Please try again.";
 }
