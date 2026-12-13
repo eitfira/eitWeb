@@ -17,6 +17,15 @@ service cloud.firestore {
         : '2edjADpFjjOSXkedINflIQRWODg1';
     }
 
+    // Firestore's request clock is UTC. Format its date as YYYY-MM-DD before
+    // comparing it with the app's local-date keys.
+    function todayKey() {
+      let time = request.time;
+      return string(time.year()) + '-'
+        + (time.month() < 10 ? '0' : '') + string(time.month()) + '-'
+        + (time.day() < 10 ? '0' : '') + string(time.day());
+    }
+
     match /users/{userId} {
       // Both signed-in people can read the two names. Profiles are managed in
       // Firebase Console; clients cannot change them.
@@ -48,7 +57,7 @@ service cloud.firestore {
         && request.resource.data.date.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
         && request.resource.data.done == true
         && workoutId == request.auth.uid + '_' + request.resource.data.date
-        && request.resource.data.date == request.time.date().toString()
+        && request.resource.data.date == todayKey()
         || approvedCouple()
         && request.resource.data.keys().hasAll(['uid','date','done'])
         && request.resource.data.keys().hasOnly(['uid','date','done'])
@@ -63,7 +72,7 @@ service cloud.firestore {
         && resource.data.uid == request.auth.uid
         && resource.data.date is string
         && workoutId == request.auth.uid + '_' + resource.data.date
-        && resource.data.date == request.time.date().toString()
+        && resource.data.date == todayKey()
         || approvedCouple()
         && resource.data.uid != request.auth.uid
         && workoutId == resource.data.uid + '_' + resource.data.date
@@ -85,7 +94,7 @@ service cloud.firestore {
         && request.resource.data.toUid == partnerOf(request.auth.uid)
         && request.resource.data.date is string
         && request.resource.data.date.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
-        && request.resource.data.date <= request.time.date().toString()
+        && request.resource.data.date <= todayKey()
         && requestId == request.auth.uid + '_' + request.resource.data.date
         && request.resource.data.status == 'pending'
         && request.resource.data.done is bool;
