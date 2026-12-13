@@ -206,18 +206,32 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .request-toggle { position: relative; font-size: 19px; }
 .request-count { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; display: grid; place-items: center; padding: 0 4px; border-radius: 50%; background: var(--rose); color: white; font-size: 10px; font-weight: 800; }
 .request-count[hidden] { display: none; }
-.requests-panel { position: fixed; z-index: 5; top: 70px; right: max(16px, calc((100vw - 1120px) / 2)); width: min(440px, calc(100vw - 32px)); max-height: min(78vh, 700px); overflow: auto; padding: 20px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
-.requests-panel[hidden] { display: none; }
+.requests-dialog, .past-day-dialog { width: min(100% - 32px, 490px); max-height: min(82vh, 720px); overflow: auto; padding: 24px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: 0 28px 90px rgba(21, 30, 24, .24); }
+.requests-dialog { margin: 72px max(16px, calc((100vw - 1120px) / 2)) auto auto; }
+.requests-dialog::backdrop, .past-day-dialog::backdrop { background: rgba(22, 29, 24, .42); backdrop-filter: blur(3px); animation: backdrop-in 160ms ease-out; }
+.requests-dialog[open], .past-day-dialog[open] { animation: dialog-in 190ms cubic-bezier(.2,.8,.2,1); }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 .requests-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.requests-header h2 { margin: 0 0 18px; font-family: Georgia, serif; font-weight: 500; }
+.requests-header h2, .past-day-dialog h2 { margin: 0 0 18px; font-family: Georgia, serif; font-size: 27px; font-weight: 500; letter-spacing: -.035em; }
 .requests-header .eyebrow { margin-bottom: 5px; }
-.requests-panel section { padding-top: 12px; border-top: 1px solid var(--line); }
-.requests-panel h3 { font-size: 13px; }
+.requests-dialog section { padding-top: 12px; border-top: 1px solid var(--line); }
+.requests-dialog h3 { font-size: 13px; }
 .request-item { margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 13px; }
 .request-item p, .request-history, .requests-empty { color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
 .request-item div { display: flex; gap: 8px; }
 .request-item button { padding: 8px 12px; border: 0; border-radius: 9px; background: var(--accent-wash); color: var(--accent-strong); cursor: pointer; font-weight: 700; }
 .request-history { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.dialog-close-form { position: absolute; top: 17px; right: 17px; margin: 0; }
+.dialog-close { font-size: 20px; }
+.past-day-dialog { position: fixed; inset: 0; width: min(100% - 32px, 440px); margin: auto; padding: 32px; }
+.past-day-dialog .eyebrow { padding-right: 34px; }
+.dialog-copy { margin: 0 0 24px; color: var(--ink-soft); font-size: 14px; line-height: 1.65; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.secondary-button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--ink-soft); cursor: pointer; font-size: 13px; font-weight: 650; }
+.secondary-button:hover { background: var(--surface-muted); color: var(--ink); }
+.dialog-submit { min-width: 142px; padding: 0 15px; justify-content: center; }
+.dialog-submit:disabled { opacity: .65; cursor: wait; }
 
 .notice { margin: 0 0 18px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--rose) 42%, var(--line)); border-radius: 12px; background: var(--rose-wash); color: var(--ink); font-size: 13px; line-height: 1.45; }
 .notice[hidden] { display: none; }
@@ -262,6 +276,8 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .calendar-day, .calendar-empty { min-height: 29px; }
   .login-main { padding-right: 16px; padding-left: 16px; }
   .login-card { padding: 39px 25px 29px; border-radius: 22px; }
+  .requests-dialog { width: calc(100% - 20px); max-height: 88vh; margin: auto auto 10px; padding: 20px; border-radius: 22px; }
+  .past-day-dialog { width: calc(100% - 28px); padding: 28px 22px 22px; border-radius: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
