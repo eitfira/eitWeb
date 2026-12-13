@@ -1,5 +1,5 @@
 // DOM rendering, theme preference, and small formatting helpers.
-import { countMonth, currentStreak, localDateKey, monthKey } from "./workouts.js";
+import { cycleWorkoutCounts, localDateKey, totalWorkoutDays } from "./workouts.js";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -73,12 +73,13 @@ function calendarMarkup(person, records, monthDate, currentUid, requests) {
 function personCard(person, allRecords, currentUid, monthDate, busyUid, requests) {
   const records = allRecords.filter((record) => record.uid === person.uid && record.done);
   const today = localDateKey();
+  const cycleCounts = cycleWorkoutCounts(allRecords, today);
   const doneToday = records.some((record) => record.date === today);
   const isCurrentUser = person.uid === currentUid;
   const roleLabel = person.role === "me" ? "ME" : "HER";
   const statusLabel = doneToday ? "Done today" : "Not yet";
-  const streak = currentStreak(records, today);
-  const monthTotal = countMonth(records, monthKey());
+  const cycleTotal = cycleCounts.get(person.uid) || 0;
+  const allTimeTotal = totalWorkoutDays(records);
   const isBusy = busyUid === person.uid;
   const todayButton = isCurrentUser
     ? `<button class="primary-button mark-button ${doneToday ? "is-undo" : ""}" type="button" data-action="toggle" data-uid="${person.uid}" ${isBusy ? "disabled" : ""}>
@@ -96,8 +97,8 @@ function personCard(person, allRecords, currentUid, monthDate, busyUid, requests
         <span class="today-pill ${doneToday ? "is-done" : ""}"><span class="pill-dot" aria-hidden="true"></span>${statusLabel}</span>
       </div>
       <div class="metrics">
-        <div class="metric"><span class="metric-value">${streak}</span><span class="metric-label">${streak === 1 ? "Day" : "Days"} in a row</span></div>
-        <div class="metric"><span class="metric-value">${monthTotal}</span><span class="metric-label">This month</span></div>
+        <div class="metric"><span class="metric-value">${cycleTotal}</span><span class="metric-label">This cycle</span></div>
+        <div class="metric"><span class="metric-value">${allTimeTotal}</span><span class="metric-label">Total days</span></div>
       </div>
       ${todayButton}
       ${calendarMarkup(person, records, monthDate, currentUid, requests)}
