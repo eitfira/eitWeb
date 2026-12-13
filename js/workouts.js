@@ -21,10 +21,6 @@ export function localDateKey(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-export function monthKey(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-}
-
 function hasConfiguredPeople() {
   const values = [people.meUid, people.herUid];
   return values.every((uid) => uid && !uid.startsWith("PASTE_") && uid !== "YOUR_UID_HERE") && values[0] !== values[1];
@@ -119,25 +115,41 @@ export async function undoWorkout(uid, date = localDateKey()) {
   await deleteDoc(doc(db, "workouts", id));
 }
 
-function previousDateKey(dateKey) {
+function nextDateKey(dateKey) {
   const [year, month, day] = dateKey.split("-").map(Number);
-  return localDateKey(new Date(year, month - 1, day - 1));
+  return localDateKey(new Date(year, month - 1, day + 1));
 }
 
-// Today's not-yet-completed workout does not break the active streak until
-// tomorrow, so an unfinished today starts counting back from yesterday.
-export function currentStreak(records, today = localDateKey()) {
-  const completed = new Set(records.filter((record) => record.done).map((record) => record.date));
-  let cursor = completed.has(today) ? today : previousDateKey(today);
-  let streak = 0;
-
-  while (completed.has(cursor)) {
-    streak += 1;
-    cursor = previousDateKey(cursor);
+// Count each person's completed days in the shared 15-workout cycle. When
+// either person reaches 15, both counters restart at the next local date.
+export function cycleWorkoutCounts(records, today = localDateKey()) {
+  const completedByDate = new Map();
+  for (const record of records) {
+    if (!record.done || !record.uid || !record.date || record.date > today) continue;
+    if (!completedByDate.has(record.date)) completedByDate.set(record.date, new Set());
+    completedByDate.get(record.date).add(record.uid);
   }
-  return streak;
+
+  const counts = new Map();
+  let resetDate = null;
+  for (const date of [...completedByDate.keys()].sort()) {
+    if (resetDate && date >= resetDate) {
+      counts.clear();
+      resetDate = null;
+    }
+    for (const uid of completedByDate.get(date)) {
+      counts.set(uid, (counts.get(uid) || 0) + 1);
+    }
+    if ([...counts.values()].some((count) => count >= 15)) {
+      resetDate = nextDateKey(date);
+    }
+  }
+
+  // Midnight resets the cycle even when nobody has recorded a workout yet.
+  if (resetDate && today >= resetDate) counts.clear();
+  return counts;
 }
 
-export function countMonth(records, month = monthKey()) {
-  return records.reduce((count, record) => count + (record.done && record.date?.startsWith(`${month}-`) ? 1 : 0), 0);
+export function totalWorkoutDays(records) {
+  return new Set(records.filter((record) => record.done && record.date).map((record) => record.date)).size;
 }
