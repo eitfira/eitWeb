@@ -17,6 +17,7 @@
       </a>
       <div class="topbar-actions">
         <span class="signed-in-as" id="signed-in-as"></span>
+        <button class="icon-button request-toggle" id="requests-toggle" type="button" aria-label="Open past day requests" title="Past day requests">♧<span class="request-count" id="request-count" hidden></span></button>
         <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch color theme">
           <span aria-hidden="true" class="theme-icon">☾</span>
         </button>
@@ -32,6 +33,7 @@
       </section>
 
       <p class="notice" id="dashboard-notice" role="status" aria-live="polite" hidden></p>
+      <aside class="requests-panel" id="requests-panel" aria-label="Past day requests" hidden></aside>
       <section class="people-grid" id="people-grid" aria-label="Shared workout tracker">
         <div class="loading-state" id="loading-state">
           <span class="loading-dot" aria-hidden="true"></span>
