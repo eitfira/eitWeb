@@ -65,12 +65,16 @@ export function watchRequests(uid, onChange, onError) {
   const entries = new Map();
   let snapshots = 0;
   const receive = (snapshot) => {
-    snapshot.docs.forEach((entry) => entries.set(entry.id, { id: entry.id, ...entry.data() }));
+    snapshot.docs.forEach((entry) => {
+      // Ignore optimistic local writes. Approval notices must reflect server-confirmed decisions.
+      if (!entry.metadata.hasPendingWrites) entries.set(entry.id, { id: entry.id, ...entry.data() });
+    });
     snapshots += 1;
     if (snapshots >= 2) onChange([...entries.values()]);
   };
-  const stopIncoming = onSnapshot(query(collection(db, "workoutRequests"), where("toUid", "==", uid)), receive, onError);
-  const stopOutgoing = onSnapshot(query(collection(db, "workoutRequests"), where("fromUid", "==", uid)), receive, onError);
+  const options = { includeMetadataChanges: true };
+  const stopIncoming = onSnapshot(query(collection(db, "workoutRequests"), where("toUid", "==", uid)), options, receive, onError);
+  const stopOutgoing = onSnapshot(query(collection(db, "workoutRequests"), where("fromUid", "==", uid)), options, receive, onError);
   return () => { stopIncoming(); stopOutgoing(); };
 }
 
