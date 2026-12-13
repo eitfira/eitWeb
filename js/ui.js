@@ -134,7 +134,10 @@ export function renderRequests({ container, requests, people, currentUid, busy }
   container.innerHTML = `<div class="requests-header"><div><p class="eyebrow">Shared decisions</p><h2 id="requests-title">Past day requests</h2></div><button class="icon-button dialog-close" type="button" id="close-requests" aria-label="Close requests">×</button></div>
     <section><h3>Needs your decision ${received.length ? `(${received.length})` : ""}</h3>${received.length ? received.map((item) => `<article class="request-item"><p><strong>${escapeHTML(senderName(item.fromUid))}</strong> asks to ${item.done ? "mark" : "remove"} the workout for <strong>${escapeHTML(item.date)}</strong>.</p><div><button type="button" data-request="${item.id}" data-decision="approve" ${busy ? "disabled" : ""}>Approve</button><button type="button" data-request="${item.id}" data-decision="decline" ${busy ? "disabled" : ""}>Decline</button></div></article>`).join("") : `<p class="requests-empty">No requests waiting for you.</p>`}</section>
     <section><h3>Your requests</h3>${sent.length ? sent.map((item) => `<p class="request-history">${escapeHTML(item.date)} · ${item.done ? "Mark workout" : "Remove workout"} · <span>${item.status === "pending" ? `Waiting for ${escapeHTML(senderName(item.toUid))}` : escapeHTML(item.status)}</span></p>`).join("") : `<p class="requests-empty">Requests you send will appear here.</p>`}</section>`;
-  container.querySelector("#close-requests").addEventListener("click", () => container.close());
+  container.querySelector("#close-requests").addEventListener("click", () => {
+    if (typeof container.close === "function" && container.open) container.close();
+    else container.removeAttribute("open");
+  });
 }
 
 export function changeMonth(monthDate, delta) {
