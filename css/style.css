@@ -60,13 +60,18 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 
 .topbar {
-  width: min(1160px, calc(100% - 48px));
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  width: 100%;
   min-height: 76px;
-  margin: 0 auto;
+  padding: 0 max(24px, calc((100% - 1160px) / 2));
   display: flex;
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  background: color-mix(in srgb, var(--page) 92%, transparent);
+  backdrop-filter: blur(18px);
 }
 
 .brand {
@@ -264,9 +269,9 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 
 @media (max-width: 460px) {
-  .topbar { width: calc(100% - 32px); min-height: 67px; }
-  .topbar-actions { gap: 11px; }
-  .signed-in-as { display: none; }
+  .topbar { min-height: 64px; padding: 0 16px; }
+  .topbar-actions { gap: 8px; }
+  .signed-in-as { max-width: 78px; font-size: 11px; }
   .dashboard-main { width: calc(100% - 32px); padding-top: 33px; }
   .intro { margin-bottom: 25px; }
   .intro h1 { font-size: 39px; }
