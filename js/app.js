@@ -16,6 +16,9 @@ let stopWatching = null;
 let stopRequests = null;
 let requests = [];
 let requestBusy = false;
+let pendingPastChange = null;
+let noticeTimer = null;
+const pastDayDialog = document.getElementById("past-day-dialog");
 
 initializeTheme(document.getElementById("theme-toggle"));
 
@@ -47,7 +50,11 @@ cards.addEventListener("click", async (event) => {
 });
 
 const inbox = document.getElementById("requests-panel");
-document.getElementById("requests-toggle").addEventListener("click", () => { inbox.hidden = !inbox.hidden; });
+document.getElementById("requests-toggle").addEventListener("click", () => {
+  if (inbox.open) inbox.close();
+  else inbox.showModal();
+});
+inbox.addEventListener("click", (event) => { if (event.target === inbox) inbox.close(); });
 inbox.addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-request]");
   if (!button || requestBusy) return;
@@ -87,7 +94,18 @@ observeAuth(async (user) => {
       (error) => setNotice(`Couldn’t load workouts: ${friendlyAuthError(error)}`),
     );
     if (stopRequests) stopRequests();
-    stopRequests = watchRequests(user.uid, (items) => { requests = items; render(); }, (error) => setNotice(`Couldn’t load requests: ${friendlyAuthError(error)}`));
+    stopRequests = watchRequests(user.uid, (items) => {
+      const previous = new Map(requests.map((item) => [item.id, item.status]));
+      requests = items;
+      for (const item of items) {
+        if (item.fromUid === user.uid && previous.get(item.id) === "pending" && ["approved", "declined"].includes(item.status)) {
+          setNotice(item.status === "approved"
+            ? `Approved. Your workout for ${formatDate(item.date)} was updated.`
+            : `Your request for ${formatDate(item.date)} was declined.`);
+        }
+      }
+      render();
+    }, (error) => setNotice(`Couldn’t load requests: ${friendlyAuthError(error)}`));
   } catch (error) {
     showSetupError(error.message || friendlyAuthError(error));
   }
@@ -103,17 +121,47 @@ async function askPastChange(uid, date) {
   const ownPerson = profiles.find((person) => person.uid === uid);
   if (uid !== currentUser.uid || !ownPerson || date >= localDateKey()) return;
   const existing = records.some((record) => record.uid === uid && record.date === date && record.done);
-  if (!window.confirm(`Ask ${profiles.find((person) => person.uid !== uid)?.name} to ${existing ? "remove" : "mark"} your workout on ${date}?`)) return;
-  try {
-    await requestPastChange({ fromUid: uid, toUid: profiles.find((person) => person.uid !== uid).uid, date, done: !existing });
-    setNotice("Request sent. It will stay pending until your partner approves or declines it.");
-  } catch (error) { setNotice(`Couldn’t send request: ${friendlyAuthError(error)}`); }
+  if (requests.some((request) => request.fromUid === uid && request.date === date && request.status === "pending")) {
+    setNotice("There’s already a request waiting for this day. You can check it in the requests menu.");
+    return;
+  }
+  const partnerName = profiles.find((person) => person.uid !== uid)?.name || "your partner";
+  pendingPastChange = { uid, date, done: !existing };
+  document.getElementById("past-day-copy").textContent = `Ask ${partnerName} to ${existing ? "remove" : "mark"} your workout for ${formatDate(date)}? They can approve or decline it whenever they’re ready.`;
+  document.getElementById("past-day-send").textContent = `Ask to ${existing ? "remove" : "mark"}`;
+  if (!pastDayDialog.open) pastDayDialog.showModal();
 }
 
-function setNotice(message) {
+document.getElementById("past-day-cancel").addEventListener("click", () => pastDayDialog.close());
+document.getElementById("past-day-send").addEventListener("click", async (event) => {
+  if (!pendingPastChange || requestBusy) return;
+  requestBusy = true;
+  event.currentTarget.disabled = true;
+  try {
+    const { uid, date, done } = pendingPastChange;
+    await requestPastChange({ fromUid: uid, toUid: profiles.find((person) => person.uid !== uid).uid, date, done });
+    pastDayDialog.close();
+    setNotice("Request sent. It will stay pending until your partner decides.", 5000);
+  } catch (error) { setNotice(`Couldn’t send request: ${friendlyAuthError(error)}`); }
+  finally {
+    requestBusy = false;
+    pendingPastChange = null;
+    event.currentTarget.disabled = false;
+  }
+});
+
+function formatDate(date) {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
+}
+
+function setNotice(message, duration = 6000) {
+  window.clearTimeout(noticeTimer);
   notice = message;
   render();
   if (!profiles.length) showSetupError(message);
+  if (message && duration > 0) {
+    noticeTimer = window.setTimeout(() => { notice = ""; render(); }, duration);
+  }
 }
 
 async function toggleToday(uid) {
@@ -121,6 +169,7 @@ async function toggleToday(uid) {
   const date = localDateKey();
   const isDone = records.some((record) => record.uid === uid && record.date === date && record.done);
   busyUid = uid;
+  window.clearTimeout(noticeTimer);
   notice = "";
   render();
 
