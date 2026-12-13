@@ -90,6 +90,10 @@ function initializeInertiaScrolling() {
     if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
     if (event.target instanceof Element && event.target.closest("dialog[open], input, textarea, select, [contenteditable='true']")) return;
 
+    if (!wheelFrame) {
+      wheelCurrent = window.scrollY;
+      wheelTarget = wheelCurrent;
+    }
     const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
       : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? window.innerHeight
         : 1;
