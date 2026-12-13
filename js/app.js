@@ -51,10 +51,23 @@ cards.addEventListener("click", async (event) => {
 
 const inbox = document.getElementById("requests-panel");
 document.getElementById("requests-toggle").addEventListener("click", () => {
-  if (inbox.open) inbox.close();
-  else inbox.showModal();
+  if (inbox.open) closeRequests();
+  else {
+    try {
+      if (typeof inbox.showModal === "function") inbox.showModal();
+      else inbox.setAttribute("open", "");
+    } catch (error) {
+      // A non-modal open attribute keeps the inbox reachable on older browsers.
+      console.warn("Could not open the requests dialog modally:", error);
+      inbox.setAttribute("open", "");
+    }
+  }
 });
-inbox.addEventListener("click", (event) => { if (event.target === inbox) inbox.close(); });
+function closeRequests() {
+  if (typeof inbox.close === "function" && inbox.open) inbox.close();
+  else inbox.removeAttribute("open");
+}
+inbox.addEventListener("click", (event) => { if (event.target === inbox) closeRequests(); });
 inbox.addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-request]");
   if (!button || requestBusy) return;
