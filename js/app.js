@@ -89,7 +89,6 @@ observeAuth(async (user) => {
   }
 
   currentUser = user;
-  document.getElementById("signed-in-as").textContent = user.email || "Signed in";
   if (stopWatching) stopWatching();
 
   try {
@@ -97,6 +96,8 @@ observeAuth(async (user) => {
     if (!profiles.some((person) => person.uid === user.uid)) {
       throw new Error("This account is not one of the two configured accounts. Check both UIDs in js/firebase.js.");
     }
+    const signedInName = profiles.find((person) => person.uid === user.uid)?.name || "Signed in";
+    document.getElementById("signed-in-as").textContent = signedInName.charAt(0).toLocaleUpperCase() + signedInName.slice(1);
     profiles.forEach((person) => {
       months[person.uid] = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     });
