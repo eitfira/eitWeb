@@ -227,6 +227,8 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .past-day-dialog { position: fixed; inset: 0; width: min(100% - 32px, 440px); margin: auto; padding: 32px; }
 .past-day-dialog .eyebrow { padding-right: 34px; }
 .dialog-copy { margin: 0 0 24px; color: var(--ink-soft); font-size: 14px; line-height: 1.65; }
+.dialog-status { margin: -10px 0 20px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--rose) 42%, var(--line)); border-radius: 11px; background: var(--rose-wash); color: var(--ink); font-size: 12px; line-height: 1.5; }
+.dialog-status[hidden] { display: none; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .secondary-button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--ink-soft); cursor: pointer; font-size: 13px; font-weight: 650; }
 .secondary-button:hover { background: var(--surface-muted); color: var(--ink); }
