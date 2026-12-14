@@ -136,6 +136,7 @@ observeAuth(async (user) => {
 
   try {
     profiles = await loadPeople();
+    scheduleLocalDayRollover();
     if (!profiles.some((person) => person.uid === user.uid)) {
       throw new Error("This account is not one of the two configured accounts. Check both UIDs in js/firebase.js.");
     }
@@ -174,6 +175,24 @@ function render() {
   renderDashboard({ container: cards, people: profiles, records, currentUid: currentUser.uid, months, busyUid, notice, requests, view: partnerView ? "partner" : "home" });
   renderRequests({ container: inbox, requests, people: profiles, currentUid: currentUser.uid, busy: requestBusy });
 }
+
+let localDayTimer = null;
+
+// Re-render at each local midnight so the deciding-day outcome appears on the
+// correct date even when the tracker stays open in a foreground tab.
+function scheduleLocalDayRollover() {
+  window.clearTimeout(localDayTimer);
+  const now = new Date();
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  localDayTimer = window.setTimeout(() => {
+    render();
+    scheduleLocalDayRollover();
+  }, Math.max(50, nextMidnight.getTime() - now.getTime() + 50));
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) render();
+});
 
 async function askPastChange(uid, date) {
   const ownPerson = profiles.find((person) => person.uid === uid);
