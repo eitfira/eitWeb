@@ -26,6 +26,30 @@ service cloud.firestore {
         + (time.day() < 10 ? '0' : '') + string(time.day());
     }
 
+    // A note is a fixed preset, addressed to one of the two accounts.
+    function validEncouragementMessage(data) {
+      return (data.presetId == 'proud' && data.message == 'Proud of you. Keep showing up.')
+        || (data.presetId == 'cheering' && data.message == 'I am cheering you on.')
+        || (data.presetId == 'oneday' && data.message == 'One day at a time. You have got this.')
+        || (data.presetId == 'progress' && data.message == 'A little progress still counts.')
+        || (data.presetId == 'inspired' && data.message == 'You make consistency look inspiring.');
+    }
+
+    function validEncouragement(recipientUid) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['fromUid', 'toUid', 'presetId', 'message', 'createdAt'])
+        && data.keys().hasOnly(['fromUid', 'toUid', 'presetId', 'message', 'createdAt'])
+        && data.fromUid == request.auth.uid
+        && data.toUid == recipientUid
+        && recipientUid == partnerOf(request.auth.uid)
+        && data.presetId in ['proud', 'cheering', 'oneday', 'progress', 'inspired']
+        && data.message is string
+        && data.message.size() <= 80
+        && validEncouragementMessage(data)
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
     match /users/{userId} {
       // Both signed-in people can read the two names. Profiles are managed in
       // Firebase Console; clients cannot change them.
@@ -82,6 +106,15 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/workoutRequests/$(workoutId)).data.date == resource.data.date
         && getAfter(/databases/$(database)/documents/workoutRequests/$(workoutId)).data.done == false
         && getAfter(/databases/$(database)/documents/workoutRequests/$(workoutId)).data.toUid == request.auth.uid;
+    }
+
+    // One latest message per recipient. A new send replaces this document;
+    // clients cannot list other recipients' notes or delete a message outright.
+    match /encouragements/{recipientUid} {
+      allow get: if approvedCouple() && recipientUid == request.auth.uid;
+      allow list: if false;
+      allow create, update: if approvedCouple() && validEncouragement(recipientUid);
+      allow delete: if false;
     }
 
     match /workoutRequests/{requestId} {
