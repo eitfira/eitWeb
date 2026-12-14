@@ -120,9 +120,11 @@ function nextDateKey(dateKey) {
   return localDateKey(new Date(year, month - 1, day + 1));
 }
 
-// Count each person's completed days in the shared 15-workout cycle. When
-// either person reaches 15, both counters restart at the next local date.
-export function cycleWorkoutCounts(records, today = localDateKey()) {
+// Resolve completed milestones from the shared workout history. A tie keeps
+// the same running count and raises the next target by another 15. A sole
+// leader is announced on the following local calendar day, when the new cycle
+// starts at zero. This is derived from workout records, so every device agrees.
+export function milestoneProgress(records, today = localDateKey(), uids = [people.meUid, people.herUid]) {
   const completedByDate = new Map();
   for (const record of records) {
     if (!record.done || !record.uid || !record.date || record.date > today) continue;
@@ -130,24 +132,48 @@ export function cycleWorkoutCounts(records, today = localDateKey()) {
     completedByDate.get(record.date).add(record.uid);
   }
 
-  const counts = new Map();
+  let counts = new Map(uids.map((uid) => [uid, 0]));
+  let target = 15;
   let resetDate = null;
+  let outcome = null;
+
   for (const date of [...completedByDate.keys()].sort()) {
+    // The winner's new cycle begins at midnight after the deciding day. Marks
+    // made on that date belong to the new cycle.
     if (resetDate && date >= resetDate) {
-      counts.clear();
+      counts = new Map(uids.map((uid) => [uid, 0]));
+      target = 15;
       resetDate = null;
     }
+
     for (const uid of completedByDate.get(date)) {
-      counts.set(uid, (counts.get(uid) || 0) + 1);
+      if (counts.has(uid)) counts.set(uid, counts.get(uid) + 1);
     }
-    if ([...counts.values()].some((count) => count >= 15)) {
-      resetDate = nextDateKey(date);
+
+    const reached = uids.filter((uid) => (counts.get(uid) || 0) >= target);
+    if (reached.length === 2) {
+      const resultDate = nextDateKey(date);
+      if (resultDate === today) outcome = { type: "draw", date: resultDate, target };
+      target += 15;
+    } else if (reached.length === 1) {
+      const resultDate = nextDateKey(date);
+      if (resultDate === today) outcome = { type: "winner", date: resultDate, target, winnerUid: reached[0] };
+      resetDate = resultDate;
     }
   }
 
-  // Midnight resets the cycle even when nobody has recorded a workout yet.
-  if (resetDate && today >= resetDate) counts.clear();
-  return counts;
+  // A reset takes effect at midnight even if nobody has checked in yet.
+  if (resetDate && today >= resetDate) {
+    counts = new Map(uids.map((uid) => [uid, 0]));
+    target = 15;
+  }
+
+  return { counts, target, outcome };
+}
+
+// Backward-compatible helper for UI callers that only need the current totals.
+export function cycleWorkoutCounts(records, today = localDateKey()) {
+  return milestoneProgress(records, today).counts;
 }
 
 export function totalWorkoutDays(records) {
