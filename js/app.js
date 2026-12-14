@@ -1,7 +1,7 @@
 // Dashboard startup, authorization checks, and click handling.
 import { observeAuth, signOutUser, friendlyAuthError } from "./auth.js";
 import { auth, people as configuredPeople } from "./firebase.js";
-import { loadPeople, localDateKey, markWorkout, undoWorkout, watchWorkouts, watchRequests, requestPastChange, decidePastChange, declinePastChange } from "./workouts.js";
+import { encouragementOptions, loadPeople, localDateKey, markWorkout, undoWorkout, watchWorkouts, watchRequests, watchEncouragement, sendEncouragement, requestPastChange, decidePastChange, declinePastChange } from "./workouts.js";
 import { changeMonth, initializeTheme, renderDashboard, showSetupError, renderRequests } from "./ui.js";
 
 const ACCESS_GRANTED_KEY = "eitWeb-progress-access";
@@ -32,6 +32,12 @@ let busyUid = null;
 let notice = "";
 let stopWatching = null;
 let stopRequests = null;
+let stopEncouragement = null;
+let encouragement = null;
+let encouragementBusy = false;
+let encouragementPreset = "proud";
+let encouragementFeedback = "";
+let encouragementFeedbackTimer = null;
 let requests = [];
 let requestBusy = false;
 let pendingPastChange = null;
@@ -73,6 +79,36 @@ signOutButton.addEventListener("click", async () => {
   } catch (error) {
     setNotice(friendlyAuthError(error));
     signOutButton.disabled = false;
+  }
+});
+
+cards.addEventListener("submit", async (event) => {
+  const form = event.target.closest("#encouragement-form");
+  if (!form || !currentUser || !partnerView || encouragementBusy) return;
+  event.preventDefault();
+
+  const toUid = profiles.find((person) => person.uid !== currentUser.uid)?.uid;
+  const presetId = form.querySelector('[name="presetId"]')?.value;
+  if (!toUid || !presetId) return;
+
+  encouragementPreset = presetId;
+  encouragementBusy = true;
+  encouragementFeedback = "Sending…";
+  window.clearTimeout(encouragementFeedbackTimer);
+  render();
+
+  try {
+    await sendEncouragement({ fromUid: currentUser.uid, toUid, presetId });
+    encouragementFeedback = "Sent with care.";
+  } catch (error) {
+    encouragementFeedback = `Couldn’t send that note: ${friendlyAuthError(error)}`;
+  } finally {
+    encouragementBusy = false;
+    render();
+    encouragementFeedbackTimer = window.setTimeout(() => {
+      encouragementFeedback = "";
+      render();
+    }, 4200);
   }
 });
 
@@ -133,6 +169,9 @@ observeAuth(async (user) => {
 
   currentUser = user;
   if (stopWatching) stopWatching();
+  if (stopEncouragement) stopEncouragement();
+  stopEncouragement = null;
+  encouragement = null;
 
   try {
     profiles = await loadPeople();
@@ -152,7 +191,16 @@ observeAuth(async (user) => {
       (nextRecords) => { records = nextRecords; render(); },
       (error) => setNotice(`Couldn’t load workouts: ${friendlyAuthError(error)}`),
     );
-    if (stopRequests) stopRequests();
+    if (partnerView) {
+    stopEncouragement = watchEncouragement(user.uid, (latest) => {
+      encouragement = latest;
+      render();
+    }, (error) => {
+      encouragementFeedback = `Couldn’t load the note: ${friendlyAuthError(error)}`;
+      render();
+    });
+  }
+  if (stopRequests) stopRequests();
     stopRequests = watchRequests(user.uid, (items) => {
       const previous = new Map(requests.map((item) => [item.id, item.status]));
       requests = items;
@@ -172,7 +220,7 @@ observeAuth(async (user) => {
 
 function render() {
   if (!profiles.length || !currentUser) return;
-  renderDashboard({ container: cards, people: profiles, records, currentUid: currentUser.uid, months, busyUid, notice, requests, view: partnerView ? "partner" : "home" });
+  renderDashboard({ container: cards, people: profiles, records, currentUid: currentUser.uid, months, busyUid, notice, requests, view: partnerView ? "partner" : "home", encouragement, encouragementBusy, encouragementPreset, encouragementFeedback });
   renderRequests({ container: inbox, requests, people: profiles, currentUid: currentUser.uid, busy: requestBusy });
 }
 
