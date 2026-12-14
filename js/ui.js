@@ -1,5 +1,5 @@
 // DOM rendering, theme preference, and small formatting helpers.
-import { cycleWorkoutCounts, localDateKey, totalWorkoutDays } from "./workouts.js";
+import { milestoneProgress, localDateKey, totalWorkoutDays } from "./workouts.js";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 let motionInitialized = false;
@@ -247,11 +247,10 @@ function calendarMarkup(person, records, monthDate, currentUid, requests, allowP
     </section>`;
 }
 
-function personCard(person, allRecords, currentUid, monthDate, busyUid, requests, partnerView) {
+function personCard(person, allRecords, currentUid, monthDate, busyUid, requests, partnerView, cycleCounts) {
   const records = allRecords.filter((record) => record.uid === person.uid && record.done);
   const today = localDateKey();
-  const cycleCounts = cycleWorkoutCounts(allRecords, today);
-  const doneToday = records.some((record) => record.date === today);
+    const doneToday = records.some((record) => record.date === today);
   const isCurrentUser = person.uid === currentUid;
   const roleLabel = partnerView ? "PROGRESS" : "TODAY";
   const statusLabel = doneToday ? "Done today" : "Not yet";
@@ -287,12 +286,13 @@ function personCard(person, allRecords, currentUid, monthDate, busyUid, requests
 }
 
 
-function motivationBento(person, allRecords) {
+function motivationBento(person, allRecords, progress) {
   const today = new Date();
   today.setHours(12, 0, 0, 0);
   const todayKey = localDateKey(today);
-  const cycleTotal = cycleWorkoutCounts(allRecords, todayKey).get(person.uid) || 0;
-  const cycleProgress = Math.min(100, Math.round((cycleTotal / 15) * 100));
+  const cycleTotal = progress.counts.get(person.uid) || 0;
+  const cycleTarget = progress.target;
+  const cycleProgress = Math.min(100, Math.round((cycleTotal / cycleTarget) * 100));
   const completed = new Set(allRecords
     .filter((record) => record.uid === person.uid && record.done)
     .map((record) => record.date));
@@ -318,8 +318,8 @@ function motivationBento(person, allRecords) {
   return `<aside class="motivation-bento" aria-label="Your progress highlights">
     <article class="insight-card cycle-insight">
       <span class="card-spotlight" aria-hidden="true"></span><span class="card-spotlight-border" aria-hidden="true"></span>
-      <div class="insight-copy-wrap"><p class="eyebrow">This cycle</p><h3>Every mark moves you forward.</h3><p class="insight-copy">Small steps build a strong rhythm.</p></div>
-      <div class="cycle-ring" role="progressbar" aria-label="This cycle" aria-valuemin="0" aria-valuemax="15" aria-valuenow="${cycleTotal}" style="--cycle-progress: ${cycleProgress}%"><span><strong>${cycleTotal}</strong><small>/ 15</small></span></div>
+      <div class="insight-copy-wrap"><p class="eyebrow">This cycle</p><h3>Every mark moves you forward.</h3><p class="insight-copy">${cycleTarget > 15 ? "Keep going—there’s more ahead." : "Small steps build a strong rhythm."}</p></div>
+      <div class="cycle-ring" role="progressbar" aria-label="This cycle" aria-valuemin="0" aria-valuemax="${cycleTarget}" aria-valuenow="${cycleTotal}" style="--cycle-progress: ${cycleProgress}%"><span><strong>${cycleTotal}</strong><small>/ ${cycleTarget}</small></span></div>
     </article>
     <article class="insight-card week-insight">
       <span class="card-spotlight" aria-hidden="true"></span><span class="card-spotlight-border" aria-hidden="true"></span>
@@ -331,18 +331,43 @@ function motivationBento(person, allRecords) {
 
 export function renderDashboard({ container, people, records, currentUid, months, busyUid, notice, requests, view = "home" }) {
   const partnerView = view === "partner";
+  const today = localDateKey();
   const visiblePeople = people.filter((person) => partnerView ? person.uid !== currentUid : person.uid === currentUid);
   const partner = people.find((person) => person.uid !== currentUid);
-  const cycleTotal = partner ? cycleWorkoutCounts(records, localDateKey()).get(partner.uid) || 0 : 0;
+  const progress = milestoneProgress(records, today, people.map((person) => person.uid));
+  const cycleTotal = partner ? progress.counts.get(partner.uid) || 0 : 0;
   const countBadge = document.getElementById("partner-cycle-count");
   if (countBadge) countBadge.textContent = String(cycleTotal);
 
+  const ownPerson = people.find((person) => person.uid === currentUid);
+  const outcome = progress.outcome;
+  const wonToday = !partnerView && outcome?.type === "winner" && outcome.winnerUid === currentUid;
+  const lostToday = !partnerView && outcome?.type === "winner" && outcome.winnerUid !== currentUid;
+  const drawnToday = !partnerView && outcome?.type === "draw";
+  document.body.dataset.milestone = wonToday ? "winner" : lostToday ? "fresh-start" : drawnToday ? "draw" : "";
+  const partnerButton = document.getElementById("partner-toggle");
+  if (partnerButton) partnerButton.classList.toggle("is-celebrating", lostToday);
+
+  const milestoneMessage = document.getElementById("milestone-message");
+  if (milestoneMessage) {
+    milestoneMessage.textContent = wonToday
+      ? "15-day milestone complete."
+      : lostToday
+        ? "A fresh 15-day milestone begins today."
+        : drawnToday
+          ? "Keep going. There’s more ahead."
+          : "";
+    milestoneMessage.hidden = !milestoneMessage.textContent;
+    milestoneMessage.dataset.state = wonToday ? "complete" : lostToday ? "fresh" : drawnToday ? "continue" : "";
+  }
+  const confetti = document.getElementById("milestone-confetti");
+  if (confetti) confetti.hidden = !wonToday;
+
   const mainCard = visiblePeople.map((person) => {
     const selectedMonth = months[person.uid] || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    return personCard(person, records, currentUid, selectedMonth, busyUid, requests, partnerView);
+    return personCard(person, records, currentUid, selectedMonth, busyUid, requests, partnerView, progress.counts);
   }).join("");
-  const ownPerson = people.find((person) => person.uid === currentUid);
-  container.innerHTML = mainCard + (!partnerView && ownPerson ? motivationBento(ownPerson, records) : "");
+  container.innerHTML = mainCard + (!partnerView && ownPerson ? motivationBento(ownPerson, records, progress) : "");
 
   const noticeElement = document.getElementById("dashboard-notice");
   noticeElement.textContent = notice || "";
