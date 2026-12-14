@@ -56,6 +56,40 @@ export function watchWorkouts(uids, onChange, onError) {
   );
 }
 
+// Only the latest note for each recipient is stored. Sending again replaces
+// that recipient's previous message instead of creating a visible history.
+export const encouragementOptions = [
+  { id: "proud", text: "Proud of you. Keep showing up." },
+  { id: "cheering", text: "I am cheering you on." },
+  { id: "oneday", text: "One day at a time. You have got this." },
+  { id: "progress", text: "A little progress still counts." },
+  { id: "inspired", text: "You make consistency look inspiring." },
+];
+
+export function watchEncouragement(recipientUid, onChange, onError) {
+  return onSnapshot(
+    doc(db, "encouragements", recipientUid),
+    (snapshot) => onChange(snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null),
+    onError,
+  );
+}
+
+export async function sendEncouragement({ fromUid, toUid, presetId }) {
+  const preset = encouragementOptions.find((option) => option.id === presetId);
+  if (!preset || !fromUid || !toUid || fromUid === toUid) {
+    throw new Error("Choose a valid message to send.");
+  }
+
+  // A single document per recipient means a newer note replaces the older one.
+  await setDoc(doc(db, "encouragements", toUid), {
+    fromUid,
+    toUid,
+    presetId: preset.id,
+    message: preset.text,
+    createdAt: serverTimestamp(),
+  });
+}
+
 // Past-day changes are proposed as inbox requests; only the other partner may decide.
 export function watchRequests(uid, onChange, onError) {
   const entries = new Map();
