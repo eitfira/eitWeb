@@ -1,5 +1,5 @@
 // DOM rendering, theme preference, and small formatting helpers.
-import { milestoneProgress, localDateKey, totalWorkoutDays } from "./workouts.js";
+import { encouragementOptions, milestoneProgress, localDateKey, totalWorkoutDays } from "./workouts.js";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 let motionInitialized = false;
@@ -247,7 +247,34 @@ function calendarMarkup(person, records, monthDate, currentUid, requests, allowP
     </section>`;
 }
 
-function personCard(person, allRecords, currentUid, monthDate, busyUid, requests, partnerView, cycleCounts) {
+function encouragementMarkup(latest, senderName, busy, selectedPreset, feedback) {
+  const message = latest?.message
+    ? `<blockquote class="encouragement-quote">“${escapeHTML(latest.message)}”</blockquote>
+       <p class="encouragement-author">— ${escapeHTML(senderName || "Someone who believes in you")}</p>`
+    : '<p class="encouragement-empty">A little reminder can brighten the day.</p>';
+  const options = encouragementOptions.map((option) =>
+    `<option value="${option.id}" ${option.id === selectedPreset ? "selected" : ""}>${escapeHTML(option.text)}</option>`
+  ).join("");
+  const status = feedback
+    ? `<p class="encouragement-status" data-state="${feedback.startsWith("Couldn’t") ? "error" : "success"}" role="status" aria-live="polite">${escapeHTML(feedback)}</p>`
+    : "";
+
+  return `<section class="encouragement-panel" aria-label="A note for you">
+    <span class="encouragement-glow" aria-hidden="true"></span>
+    <div class="encouragement-heading"><p class="eyebrow">A little note</p><span class="encouragement-spark" aria-hidden="true">✦</span></div>
+    ${message}
+    <form class="encouragement-form" id="encouragement-form" aria-label="Send a short note">
+      <label class="visually-hidden" for="encouragement-preset">Choose a message</label>
+      <select id="encouragement-preset" name="presetId" ${busy ? "disabled" : ""}>${options}</select>
+      <button class="encouragement-send" type="submit" aria-label="Send this message" title="Send this message" ${busy ? "disabled" : ""}>
+        <span aria-hidden="true">${busy ? "…" : "↗"}</span>
+      </button>
+    </form>
+    ${status}
+  </section>`;
+}
+
+function personCard(person, allRecords, currentUid, monthDate, busyUid, requests, partnerView, cycleCounts, encouragement, senderName, encouragementBusy, encouragementPreset, encouragementFeedback) {
   const records = allRecords.filter((record) => record.uid === person.uid && record.done);
   const today = localDateKey();
     const doneToday = records.some((record) => record.date === today);
@@ -281,6 +308,7 @@ function personCard(person, allRecords, currentUid, monthDate, busyUid, requests
         <div class="metric"><span class="metric-value">${allTimeTotal}</span><span class="metric-label">Total days</span></div>
       </div>`}
       ${todayButton}
+      ${partnerView ? encouragementMarkup(encouragement, senderName, encouragementBusy, encouragementPreset, encouragementFeedback) : ""}
       ${calendarMarkup(person, records, monthDate, currentUid, requests, !partnerView && isCurrentUser)}
     </article>`;
 }
@@ -329,7 +357,7 @@ function motivationBento(person, allRecords, progress) {
   </aside>`;
 }
 
-export function renderDashboard({ container, people, records, currentUid, months, busyUid, notice, requests, view = "home" }) {
+export function renderDashboard({ container, people, records, currentUid, months, busyUid, notice, requests, view = "home", encouragement = null, encouragementBusy = false, encouragementPreset = "proud", encouragementFeedback = "" }) {
   const partnerView = view === "partner";
   const today = localDateKey();
   const visiblePeople = people.filter((person) => partnerView ? person.uid !== currentUid : person.uid === currentUid);
@@ -341,6 +369,8 @@ export function renderDashboard({ container, people, records, currentUid, months
 
   const ownPerson = people.find((person) => person.uid === currentUid);
   const outcome = progress.outcome;
+  const incomingNote = encouragement?.toUid === currentUid ? encouragement : null;
+  const senderName = people.find((person) => person.uid === incomingNote?.fromUid)?.name || partner?.name || "";
   const wonToday = !partnerView && outcome?.type === "winner" && outcome.winnerUid === currentUid;
   const lostToday = !partnerView && outcome?.type === "winner" && outcome.winnerUid !== currentUid;
   const drawnToday = !partnerView && outcome?.type === "draw";
@@ -365,7 +395,7 @@ export function renderDashboard({ container, people, records, currentUid, months
 
   const mainCard = visiblePeople.map((person) => {
     const selectedMonth = months[person.uid] || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    return personCard(person, records, currentUid, selectedMonth, busyUid, requests, partnerView, progress.counts);
+    return personCard(person, records, currentUid, selectedMonth, busyUid, requests, partnerView, progress.counts, partnerView ? incomingNote : null, senderName, encouragementBusy, encouragementPreset, encouragementFeedback);
   }).join("");
   container.innerHTML = mainCard + (!partnerView && ownPerson ? motivationBento(ownPerson, records, progress) : "");
 
