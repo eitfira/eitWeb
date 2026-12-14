@@ -625,3 +625,103 @@ body[data-milestone="winner"] .person-card {
 @media (prefers-reduced-motion: reduce) {
   .milestone-confetti i { animation: none; opacity: .45; }
 }
+
+/* Private partner-view note: the received message leads; sending stays quiet. */
+.encouragement-panel {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  margin: 19px 0 21px;
+  padding: clamp(18px, 3vw, 27px);
+  border: 1px solid rgba(255, 126, 72, .19);
+  border-radius: 20px;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.012) 58%),
+    radial-gradient(ellipse at 92% 0%, rgba(227,27,18,.1), transparent 55%),
+    var(--surface);
+  box-shadow: inset 0 1px rgba(255,255,255,.055), 0 14px 45px rgba(0,0,0,.12);
+}
+.encouragement-glow {
+  position: absolute;
+  z-index: -1;
+  top: -84px;
+  right: -55px;
+  width: 175px;
+  height: 155px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,106,52,.13), rgba(157,6,3,.045) 53%, transparent 73%);
+  pointer-events: none;
+}
+.encouragement-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.encouragement-heading .eyebrow { margin: 0; }
+.encouragement-spark { color: #ff9a61; font-size: 14px; text-shadow: 0 0 16px rgba(255,106,52,.52); }
+.encouragement-quote {
+  max-width: 620px;
+  margin: 12px 0 8px;
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(22px, 3.2vw, 30px);
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1.28;
+  text-wrap: pretty;
+}
+.encouragement-empty {
+  margin: 14px 0 12px;
+  color: var(--ink-soft);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  font-style: italic;
+  line-height: 1.45;
+}
+.encouragement-author { margin: 0 0 17px; color: #ffae81; font-size: 11px; font-weight: 650; letter-spacing: .025em; }
+.encouragement-empty + .encouragement-author { display: none; }
+.encouragement-form {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: min(100%, 385px);
+  margin: 17px 0 0 auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(0,0,0,.12);
+}
+:root[data-theme="light"] .encouragement-form { background: rgba(255,255,255,.48); }
+.encouragement-form select {
+  min-width: 0;
+  flex: 1;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 11px;
+}
+.encouragement-form select option { background: #17171d; color: #f5f2ee; }
+.encouragement-send {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(255,122,36,.28);
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(255,122,36,.14), rgba(227,27,18,.13));
+  color: #ff9a61;
+  cursor: pointer;
+  font-size: 18px;
+  transition: background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.encouragement-send:hover:not(:disabled) { background: rgba(227,27,18,.22); box-shadow: 0 0 18px rgba(227,27,18,.17); transform: translateY(-1px); }
+.encouragement-send:disabled, .encouragement-form select:disabled { opacity: .55; cursor: wait; }
+.encouragement-status { margin: 8px 2px 0; color: var(--ink-soft); font-size: 10px; text-align: right; }
+.encouragement-status[data-state="error"] { color: #ff9b8d; }
+@media (max-width: 460px) {
+  .encouragement-panel { margin: 16px 0 18px; padding: 18px 15px; border-radius: 17px; }
+  .encouragement-quote { font-size: 23px; }
+  .encouragement-form { width: 100%; }
+}
