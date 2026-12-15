@@ -19,12 +19,8 @@ const production = {
   },
 };
 
-// Every Vercel deployment and localhost uses the isolated preview project.
-// The GitHub Pages domain continues to use the production project.
-const hostname = window.location.hostname.toLowerCase();
-const isPreview = hostname === "localhost"
-  || hostname === "127.0.0.1"
-  || hostname.endsWith(".vercel.app");
+// Only the live Pages host can connect to production. All previews default to test data.
+const live = window.location.hostname.toLowerCase() === "eitfira.github.io";
 
 const preview = {
   config: {
@@ -41,7 +37,7 @@ const preview = {
   },
 };
 
-const environment = isPreview ? preview : production;
+const environment = live ? production : preview;
 export const people = environment.people;
 const firebaseApp = initializeApp(environment.config);
 export const auth = getAuth(firebaseApp);

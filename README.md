@@ -1,19 +1,13 @@
 # eitWeb
 
-A small shared workout tracker. It uses plain HTML, CSS, and browser JavaScript modules, with Firebase Authentication and Cloud Firestore. There is no build step and no public sign-up form.
+A daily workout calendar with email sign-in. Plain HTML, CSS and browser modules. No build, package install or sign-up page.
 
-## Safe development workflow
+## Preview
 
-- `main` remains the GitHub Pages production version.
-- Make and review changes on `development`; its Vercel deployment is a preview.
-- Vercel hosts use the isolated Firebase project `eitweb-preview`. Localhost does too.
-- GitHub Pages uses the production Firebase project `eitweb`.
-- Keep `firebase.preview.json` and `firestore.preview.rules` separate from production `firebase.json` and `firestore.rules`.
-- Merge `development` into `main` only when the full change batch has been reviewed and tested.
+Use the development branch and the Vercel preview. Serve this directory over HTTP for local development. Only eitfira.github.io selects the live project. Other hosts use the isolated preview. Configure the two preview accounts manually and use their UIDs for the users documents with a name string and the preview allowlist.
 
-The preview accounts are `rabah@g.com` and `fidha@g.com`. Preview Firestore rules use the same permissions as production, restricted to those two preview account UIDs.
+The preview rules use India Standard Time for the boundary between today and earlier dates. Use devices set to India time. A calendar correction needs a pending request and an atomic approval. To deploy only the preview rules, use `firebase deploy --config firebase.preview.json --project eitweb-preview --only firestore:rules`.
 
-To deploy preview Firestore configuration manually, use Firebase CLI with the preview project:
-`firebase deploy --config firebase.preview.json --project eitweb-preview --only firestore,auth`.
+Review before merging. Keep production rules and credentials separate. Before a later release, port the reviewed preview rules to the production allowlist and confirm the live hostname. A local display lock is for discretion on an unlocked device. Firebase Authentication and Firestore rules control database access.
 
-Vercel is linked to this repository with `main` as its production branch; pushes to `development` create preview deployments.
+Run the calendar checks with `node --test tests/progress.test.mjs`.

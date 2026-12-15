@@ -21,17 +21,18 @@ export function signOutUser() {
 // Keep Firebase's provider error codes out of the visible UI.
 export function friendlyAuthError(error) {
   const messages = {
-    "auth/invalid-credential": "That email and password don’t match. Try again.",
+    "auth/invalid-credential": "Check your email and password and try again.",
+    "auth/wrong-password": "Check your email and password and try again.",
+    "auth/user-not-found": "Check your email and password and try again.",
     "auth/invalid-email": "Enter a valid email address.",
-    "auth/user-disabled": "This account is disabled. Contact the person who manages the Firebase project.",
-    "auth/too-many-requests": "There have been too many attempts. Please wait a little and try again.",
-    "auth/network-request-failed": "Couldn’t reach Firebase. Check your internet connection and try again.",
-    "auth/operation-not-allowed": "Email and password sign-in is not enabled in Firebase yet.",
-    "permission-denied": "Firestore blocked this save under its security rules. Check that this is your own workout for today; if so, the deployed rules may not match the app’s local date.",
-    "unavailable": "Firebase is temporarily unreachable. Check your internet connection and try again.",
-    "deadline-exceeded": "Firebase took too long to save this workout. Check your connection, then try again.",
-    "unauthenticated": "Your sign-in session expired. Sign out and sign in again.",
-    "resource-exhausted": "Firebase has reached a usage limit. Try again later.",
+    "auth/user-disabled": "This account is disabled.",
+    "auth/too-many-requests": "Too many attempts. Wait a few minutes before trying again.",
+    "auth/network-request-failed": "Check your connection and try again.",
+    "permission-denied": "Access denied. Check your account and device date.",
+    unavailable: "Check your connection and try again.",
+    "deadline-exceeded": "The connection timed out. Try again.",
+    unauthenticated: "Your session expired. Sign in again.",
+    stale: "This edit has already changed. Check the calendar.",
   };
-  return messages[error?.code] || "Something went wrong. Please try again.";
+  return messages[error?.code] || "Please try again in a moment.";
 }

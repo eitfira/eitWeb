@@ -4,29 +4,30 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#08090d" />
-    <meta name="description" content="Sign in to your shared eitWeb workout tracker." />
+    <meta name="description" content="Your daily workout calendar and progress." />
     <title>Sign in — eitWeb</title>
+    <link rel="icon" href="icon.svg" />
     <link rel="stylesheet" href="css/style.css" />
     <script type="module" src="js/login.js"></script>
   </head>
   <body class="page page-login">
     <header class="topbar login-topbar">
-      <a class="brand" href="login.html" aria-label="eitWeb sign in">
+      <a class="brand" href="login.html" aria-label="e eitWeb sign in">
         <span class="brand-mark" aria-hidden="true">e</span>
         <span>eitWeb</span>
       </a>
       <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch color theme">
-        <span aria-hidden="true" class="theme-icon">☾</span>
+        <span class="sun"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></span><span class="moon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14a9 9 0 0 1-10.5-10.5A9 9 0 1 0 20.5 14Z"/></svg></span>
       </button>
     </header>
 
     <main class="login-main">
       <section class="login-card" aria-labelledby="login-title">
         <div class="login-sparkle" aria-hidden="true">✳</div>
-        <p class="eyebrow">Your shared space</p>
+        <p class="eyebrow">Daily workouts</p>
         <h1 id="login-title">Welcome back</h1>
-        <p class="login-copy">Sign in to check in and see how you’re both doing.</p>
-        <form id="login-form" class="login-form">
+        <p class="login-copy">Sign in to track today’s workout.</p>
+        <form id="login-form" class="login-form" method="post">
           <label for="email">Email address</label>
           <input id="email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="you@example.com" required />
 
@@ -34,11 +35,10 @@
           <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required />
 
           <p class="notice form-notice" id="login-notice" role="alert" aria-live="assertive" hidden></p>
-          <button class="primary-button login-submit" id="login-submit" type="submit">
-            <span>Sign in</span><span aria-hidden="true">→</span>
+          <button class="primary-button login-submit" id="login-submit" disabled type="submit">
+            <span>Sign in</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
           </button>
         </form>
-        <p class="login-footnote">This space is just for the two of you.</p>
       </section>
     </main>
   </body>

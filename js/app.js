@@ -1,297 +1,269 @@
-// Dashboard startup, authorization checks, and click handling.
 import { observeAuth, signOutUser, friendlyAuthError } from "./auth.js";
-import { auth, people as configuredPeople } from "./firebase.js";
-import { loadPeople, localDateKey, markWorkout, undoWorkout, watchWorkouts, watchRequests, requestPastChange, decidePastChange, declinePastChange } from "./workouts.js";
-import { changeMonth, initializeTheme, renderDashboard, showSetupError, renderRequests } from "./ui.js";
+import { loadName, uids, saveToday, requestChange, decideChange, watchRequests, watchWorkouts } from "./workouts.js";
+import { localDateKey } from "./progress.js";
+import { byId, dashboard, inbox, message, pretty } from "./ui.js";
+import { initializeTheme } from "./motion.js";
 
-const ACCESS_GRANTED_KEY = "eitWeb-progress-access";
-const partnerViewRequested = new URLSearchParams(window.location.search).get("view") === "partner";
-let accessGranted = false;
-try {
-  accessGranted = sessionStorage.getItem(ACCESS_GRANTED_KEY) === "1";
-  sessionStorage.removeItem(ACCESS_GRANTED_KEY);
-} catch {
-  // If storage is unavailable, the private view stays closed.
+initializeTheme(byId("theme-toggle"));
+// Retire previously bookmarked view URLs. The unlock lasts only in this visible page.
+if (location.search || location.hash) history.replaceState(null, "", location.pathname);
+const gate = byId("progress-access");
+const input = byId("progress-access-entry");
+const panel = byId("requests-panel");
+const edit = byId("past-day-dialog");
+const startMonth = date => new Date(date.getFullYear(), date.getMonth(), 1);
+const state = {
+  today: localDateKey(), month: startMonth(new Date()), privateView: false,
+  names: {}, requests: [], records: null, loadingEdits: true, saving: false,
+};
+let draft;
+let sending = false;
+let deciding = false;
+let reviewOnly = false;
+let toastTimer;
+let midnight;
+const loadTimer = setTimeout(() => fail({ code: "unavailable" }), 15000);
+let stops = [];
+
+function render() {
+  if (!state.records || !state.names[state.uid]) return;
+  clearTimeout(loadTimer);
+  dashboard(state);
+  inbox(state.requests, state.uid, state.privateView || reviewOnly, deciding);
 }
-const partnerView = partnerViewRequested && accessGranted;
-document.body.dataset.view = partnerView ? "partner" : "home";
-if (partnerViewRequested && !accessGranted) window.location.replace("index.html");
-if (partnerView) {
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) window.location.replace("index.html");
+
+function notify(text) {
+  clearTimeout(toastTimer);
+  message("notice", text);
+  toastTimer = setTimeout(() => message("notice"), 5000);
+}
+
+function fail(error) {
+  clearTimeout(loadTimer);
+  byId("loading").hidden = true;
+  byId("error").hidden = false;
+  byId("error").querySelector("span").textContent = "Couldn’t sync. " + friendlyAuthError(error);
+}
+byId("retry").onclick = () => location.reload();
+window.addEventListener("offline", () => notify("Offline. Reconnect to save your changes."));
+window.addEventListener("online", () => notify("Back online."));
+
+function rollover() {
+  const now = new Date();
+  const key = localDateKey(now);
+  if (state.today !== key) {
+    if (localDateKey(state.month).slice(0, 7) === state.today.slice(0, 7)) state.month = startMonth(now);
+    state.today = key;
+    render();
+  }
+  clearTimeout(midnight);
+  midnight = setTimeout(rollover, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now + 50);
+}
+rollover();
+
+function home() {
+  document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close());
+  input.value = "";
+  reviewOnly = false;
+  byId("requests").replaceChildren();
+  if (state.privateView) {
+    state.privateView = false;
+    state.month = startMonth(new Date());
+    render();
+  }
+}
+
+window.addEventListener("pagehide", home);
+window.addEventListener("pageshow", rollover);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) home();
+  else rollover();
+});
+
+function openPanel() {
+  message("decision-status");
+  panel.showModal();
+  inbox(state.requests, state.uid, state.privateView || reviewOnly, deciding);
+}
+
+function unlock(review) {
+  if (panel.open) panel.close();
+  gate.dataset.review = String(review);
+  input.value = "";
+  gate.showModal();
+  input.focus();
+}
+byId("partner-toggle").onclick = () => unlock(false);
+byId("home-toggle").onclick = home;
+byId("requests-toggle").onclick = openPanel;
+gate.onclose = () => { input.value = ""; };
+panel.onclose = () => {
+  if (panel.open) return;
+  reviewOnly = false;
+  byId("requests").replaceChildren();
+};
+byId("progress-access-form").onsubmit = event => {
+  event.preventDefault();
+  const ok = input.value === "2007";
+  input.value = "";
+  gate.close();
+  if (!ok) {
+    home();
+    state.month = startMonth(new Date());
+    render();
+    return;
+  }
+  if (gate.dataset.review === "true") {
+    reviewOnly = true;
+    openPanel();
+  } else {
+    state.privateView = true;
+    state.month = startMonth(new Date());
+    render();
+    byId("home-toggle").focus({ preventScroll: true });
+  }
+};
+
+for (const dialog of [gate, panel, edit]) {
+  dialog.addEventListener("click", event => {
+    if (event.target.closest(".close, #cancel")) dialog.close();
+    if (event.target !== dialog) return;
+    const box = dialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom) dialog.close();
   });
 }
 
-const cards = document.getElementById("people-grid");
-const signOutButton = document.getElementById("sign-out");
-const months = {};
-let currentUser = null;
-let profiles = [];
-let records = [];
-let busyUid = null;
-let notice = "";
-let stopWatching = null;
-let stopRequests = null;
-let requests = [];
-let requestBusy = false;
-let pendingPastChange = null;
-let noticeTimer = null;
-const pastDayDialog = document.getElementById("past-day-dialog");
-const pastDayStatus = document.getElementById("past-day-status");
-
-initializeTheme(document.getElementById("theme-toggle"));
-
-const accessDialog = document.getElementById("progress-access");
-const accessForm = document.getElementById("progress-access-form");
-const accessEntry = document.getElementById("progress-access-entry");
-
-document.getElementById("partner-toggle").addEventListener("click", () => {
-  accessEntry.value = "";
-  if (typeof accessDialog.showModal === "function") accessDialog.showModal();
-  else accessDialog.setAttribute("open", "");
-  accessEntry.focus();
-});
-accessDialog.addEventListener("click", (event) => {
-  if (event.target === accessDialog) accessDialog.close();
-});
-accessDialog.addEventListener("close", () => { accessEntry.value = ""; });
-accessForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (accessEntry.value === "2007") {
-    try { sessionStorage.setItem(ACCESS_GRANTED_KEY, "1"); }
-    catch { window.location.replace("index.html"); return; }
-    window.location.replace("index.html?view=partner");
-  } else {
-    window.location.replace("index.html");
-  }
-});
-
-signOutButton.addEventListener("click", async () => {
-  signOutButton.disabled = true;
-  try {
-    await signOutUser();
-  } catch (error) {
-    setNotice(friendlyAuthError(error));
-    signOutButton.disabled = false;
-  }
-});
-
-cards.addEventListener("click", async (event) => {
-  const button = event.target.closest("button[data-action]");
-  if (!button || !currentUser) return;
-
-  if (button.dataset.action === "month") {
-    const person = profiles.find((item) => item.uid === button.dataset.uid);
-    if (!person) return;
-    const month = months[person.uid] || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    months[person.uid] = changeMonth(month, Number(button.dataset.delta));
-    render();
-    return;
-  }
-
-  if (button.dataset.action === "toggle") await toggleToday(button.dataset.uid);
-  if (button.dataset.action === "past-day") await askPastChange(button.dataset.uid, button.dataset.date);
-});
-
-const inbox = document.getElementById("requests-panel");
-document.getElementById("requests-toggle").addEventListener("click", () => {
-  if (inbox.open) closeRequests();
-  else {
-    try {
-      if (typeof inbox.showModal === "function") inbox.showModal();
-      else inbox.setAttribute("open", "");
-    } catch (error) {
-      // A non-modal open attribute keeps the inbox reachable on older browsers.
-      console.warn("Could not open the requests dialog modally:", error);
-      inbox.setAttribute("open", "");
-    }
-  }
-});
-function closeRequests() {
-  if (typeof inbox.close === "function" && inbox.open) inbox.close();
-  else inbox.removeAttribute("open");
-}
-inbox.addEventListener("click", (event) => { if (event.target === inbox) closeRequests(); });
-inbox.addEventListener("click", async (event) => {
-  const button = event.target.closest("button[data-request]");
-  if (!button || requestBusy) return;
-  const item = requests.find((request) => request.id === button.dataset.request);
-  if (!item) return;
-  requestBusy = true; render();
-  try {
-    if (button.dataset.decision === "approve") await decidePastChange(item);
-    else await declinePastChange(item);
-  } catch (error) { setNotice(`Couldn’t update request: ${friendlyAuthError(error)}`); }
-  finally { requestBusy = false; }
-});
-
-observeAuth(async (user) => {
-  if (!user) {
-    window.location.replace("login.html");
-    return;
-  }
-
-  currentUser = user;
-  if (stopWatching) stopWatching();
-
-  try {
-    profiles = await loadPeople();
-    scheduleLocalDayRollover();
-    if (!profiles.some((person) => person.uid === user.uid)) {
-      throw new Error("This account is not one of the two configured accounts. Check both UIDs in js/firebase.js.");
-    }
-    const signedInName = profiles.find((person) => person.uid === user.uid)?.name || "Signed in";
-    document.getElementById("signed-in-as").textContent = signedInName.charAt(0).toLocaleUpperCase() + signedInName.slice(1);
-    profiles.forEach((person) => {
-      months[person.uid] = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    });
-    document.getElementById("loading-state")?.remove();
-    render();
-    stopWatching = watchWorkouts(
-      [configuredPeople.meUid, configuredPeople.herUid],
-      (nextRecords) => { records = nextRecords; render(); },
-      (error) => setNotice(`Couldn’t load workouts: ${friendlyAuthError(error)}`),
-    );
-    if (stopRequests) stopRequests();
-    stopRequests = watchRequests(user.uid, (items) => {
-      const previous = new Map(requests.map((item) => [item.id, item.status]));
-      requests = items;
-      for (const item of items) {
-        if (item.fromUid === user.uid && previous.get(item.id) === "pending" && ["approved", "declined"].includes(item.status)) {
-          setNotice(item.status === "approved"
-            ? `Approved. Your workout for ${formatDate(item.date)} was updated.`
-            : `Your request for ${formatDate(item.date)} was declined.`);
-        }
-      }
-      render();
-    }, (error) => setNotice(`Couldn’t load requests: ${friendlyAuthError(error)}`));
-  } catch (error) {
-    showSetupError(error.message || friendlyAuthError(error));
-  }
-});
-
-function render() {
-  if (!profiles.length || !currentUser) return;
-  renderDashboard({ container: cards, people: profiles, records, currentUid: currentUser.uid, months, busyUid, notice, requests, view: partnerView ? "partner" : "home" });
-  renderRequests({ container: inbox, requests, people: profiles, currentUid: currentUser.uid, busy: requestBusy });
-}
-
-let localDayTimer = null;
-
-// Re-render at each local midnight so the deciding-day outcome appears on the
-// correct date even when the tracker stays open in a foreground tab.
-function scheduleLocalDayRollover() {
-  window.clearTimeout(localDayTimer);
-  const now = new Date();
-  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  localDayTimer = window.setTimeout(() => {
-    render();
-    scheduleLocalDayRollover();
-  }, Math.max(50, nextMidnight.getTime() - now.getTime() + 50));
-}
-
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) render();
-});
-
-async function askPastChange(uid, date) {
-  const ownPerson = profiles.find((person) => person.uid === uid);
-  if (uid !== currentUser.uid || !ownPerson || date >= localDateKey()) return;
-  const existing = records.some((record) => record.uid === uid && record.date === date && record.done);
-  if (requests.some((request) => request.fromUid === uid && request.date === date && request.status === "pending")) {
-    setNotice("There’s already a request waiting for this day. You can check it in the requests menu.");
-    return;
-  }
-  const partnerName = profiles.find((person) => person.uid !== uid)?.name || "your partner";
-  pendingPastChange = { uid, date, done: !existing };
-  pastDayStatus.hidden = true;
-  pastDayStatus.textContent = "";
-  document.getElementById("past-day-copy").textContent = `Ask ${partnerName} to ${existing ? "remove" : "mark"} your workout for ${formatDate(date)}? They can approve or decline it whenever they’re ready.`;
-  const sendButton = document.getElementById("past-day-send");
-  sendButton.textContent = `Ask to ${existing ? "remove" : "mark"}`;
-  sendButton.disabled = false;
-  if (!pastDayDialog.open) pastDayDialog.showModal();
-}
-
-document.getElementById("past-day-cancel").addEventListener("click", () => pastDayDialog.close());
-pastDayDialog.addEventListener("close", () => {
-  if (!requestBusy) pendingPastChange = null;
-});
-document.getElementById("past-day-send").addEventListener("click", async (event) => {
-  if (!pendingPastChange || requestBusy) return;
+byId("sign-out").onclick = async event => {
+  home();
   const button = event.currentTarget;
-  const change = pendingPastChange;
-  requestBusy = true;
   button.disabled = true;
-  button.textContent = "Sending…";
-  pastDayStatus.hidden = false;
-  pastDayStatus.textContent = "Sending your request…";
-  let timeoutId;
-  try {
-    const write = requestPastChange({
-      fromUid: change.uid,
-      toUid: profiles.find((person) => person.uid !== change.uid).uid,
-      date: change.date,
-      done: change.done,
-    });
-    await Promise.race([
-      write,
-      new Promise((_, reject) => {
-        timeoutId = window.setTimeout(() => reject(new Error("request-timeout")), 12000);
-      }),
-    ]);
-    pendingPastChange = null;
-    pastDayDialog.close();
-    setNotice("Request sent. It will stay pending until your partner decides.", 5000);
-  } catch (error) {
-    pastDayStatus.textContent = error?.message === "request-timeout"
-      ? "This is taking longer than expected. Check your connection and your Requests menu before trying again."
-      : `Couldn’t send the request: ${friendlyAuthError(error)}`;
-    pastDayStatus.hidden = false;
-  }
-  finally {
-    window.clearTimeout(timeoutId);
-    requestBusy = false;
+  try { await signOutUser(); }
+  catch (error) {
+    notify(friendlyAuthError(error));
     button.disabled = false;
-    button.textContent = `Ask to ${change.done ? "mark" : "remove"}`;
+  }
+};
+
+for (const [id, delta] of [["prev", -1], ["next", 1], ["this-month", 0]]) {
+  byId(id).onclick = () => {
+    const month = state.month;
+    state.month = delta ? new Date(month.getFullYear(), month.getMonth() + delta, 1) : startMonth(new Date());
+    render();
+  };
+}
+
+function doneOn(date) {
+  return state.records.some(record => record.uid === state.uid && record.date === date && record.done);
+}
+
+byId("mark").onclick = async () => {
+  if (state.privateView || state.saving || !state.records) return;
+  const date = localDateKey();
+  if (date !== state.today) {
+    rollover();
+    notify("It’s a new day. Check today’s entry before saving.");
+    return;
+  }
+  state.saving = true;
+  render();
+  try {
+    const done = !doneOn(date);
+    await saveToday(state.uid, date, done);
+    notify(done ? "Workout logged." : "Workout removed.");
+  } catch (error) {
+    notify("Couldn’t save. " + friendlyAuthError(error));
+  } finally {
+    state.saving = false;
+    render();
+  }
+};
+
+byId("days").onclick = event => {
+  const date = event.target.closest("button")?.dataset.day;
+  if (!date || state.privateView || date >= localDateKey()) return;
+  if (sending) return notify("Finishing your last request…");
+  if (state.requests.some(r => r.fromUid === state.uid && r.date === date && r.status === "pending")) {
+    openPanel();
+    return;
+  }
+  draft = { date, done: !doneOn(date) };
+  message("past-title", (draft.done ? "Add a workout for " : "Remove the workout for ") + pretty(date) + "?");
+  message("past-error");
+  edit.showModal();
+};
+
+byId("send").onclick = async () => {
+  if (!draft || sending) return;
+  const { date, done } = draft;
+  sending = true;
+  byId("send").disabled = true;
+  message("send", "Sending…");
+  try {
+    await requestChange(state.uid, state.other, date, done);
+    edit.close();
+    notify("Edit requested for " + pretty(date) + ".");
+  } catch (error) {
+    if (edit.open) message("past-error", friendlyAuthError(error));
+    else notify(friendlyAuthError(error));
+  } finally {
+    sending = false;
+    byId("send").disabled = false;
+    message("send", "Request change");
+  }
+};
+
+panel.addEventListener("click", async event => {
+  if (event.target.closest("#review")) return unlock(true);
+  const button = event.target.closest("button[data-request]");
+  if (!button || deciding || !(reviewOnly || state.privateView)) return;
+  const item = state.requests.find(r => r.id === button.dataset.request && r.toUid === state.uid && r.status === "pending");
+  if (!item) return;
+  deciding = true;
+  const approve = button.dataset.decision === "Approve";
+  message("decision-status", "Saving…");
+  render();
+  try {
+    await decideChange(item, approve);
+    message("decision-status", approve ? "Edit approved." : "Edit declined.");
+  } catch (error) {
+    message("decision-status", friendlyAuthError(error));
+  } finally {
+    deciding = false;
+    render();
   }
 });
 
-function formatDate(date) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
-}
-
-function setNotice(message, duration = 6000) {
-  window.clearTimeout(noticeTimer);
-  notice = message;
-  render();
-  if (!profiles.length) showSetupError(message);
-  if (message && duration > 0) {
-    noticeTimer = window.setTimeout(() => { notice = ""; render(); }, duration);
-  }
-}
-
-async function toggleToday(uid) {
-  if (uid !== currentUser.uid || busyUid) return;
-  const date = localDateKey();
-  const isDone = records.some((record) => record.uid === uid && record.date === date && record.done);
-  busyUid = uid;
-  window.clearTimeout(noticeTimer);
-  notice = "";
-  render();
-
-  try {
-    if (isDone) {
-      await undoWorkout(uid, date);
-      records = records.filter((record) => !(record.uid === uid && record.date === date));
-    } else {
-      await markWorkout(uid, date);
-      records = [...records.filter((record) => !(record.uid === uid && record.date === date)), { uid, date, done: true }];
+function received(items) {
+  const previous = new Map(state.requests.filter(r => r.status === "pending").map(r => [r.id, r]));
+  state.requests = items;
+  state.loadingEdits = false;
+  for (const item of items) {
+    const prior = previous.get(item.id);
+    if (item.fromUid === state.uid && prior && item.status !== "pending" && prior.createdAt?.isEqual(item.createdAt)) {
+      notify("Edit for " + pretty(item.date) + (item.status === "approved" ? " approved." : " declined."));
     }
-  } catch (error) {
-    notice = `Couldn’t save today’s workout: ${friendlyAuthError(error)}`;
-  } finally {
-    busyUid = null;
-    render();
+    if (item.toUid === state.uid && item.status === "pending" && !prior && !panel.open) {
+      notify("A calendar edit is ready to review.");
+    }
   }
+  render();
 }
+
+observeAuth(async user => {
+  stops.forEach(stop => stop());
+  stops = [];
+  if (!user) { home(); return location.replace("login.html"); }
+  if (state.uid && state.uid !== user.uid) return location.replace("index.html");
+  if (!uids.includes(user.uid)) return fail({ code: "permission-denied" });
+  state.uid = user.uid;
+  state.other = uids.find(uid => uid !== user.uid);
+  try {
+    const names = await Promise.all(uids.map(loadName));
+    state.names = Object.fromEntries(uids.map((uid, i) => [uid, names[i]]));
+    stops.push(watchWorkouts(records => {
+      state.records = records;
+      render();
+    }, fail), watchRequests(user.uid, received, fail));
+  } catch (error) { fail(error); }
+});

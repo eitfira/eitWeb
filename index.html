@@ -4,69 +4,98 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#08090d" />
-    <meta name="description" content="A little workout progress, shared." />
+    <meta name="description" content="Your daily workout calendar and progress." />
     <title>eitWeb — daily progress</title>
+    <link rel="icon" href="icon.svg" />
     <link rel="stylesheet" href="css/style.css" />
     <script type="module" src="js/app.js"></script>
   </head>
   <body class="page page-dashboard" data-view="home">
     <header class="topbar">
-      <a class="brand" href="index.html" aria-label="eitWeb home">
+      <a class="brand" href="index.html" aria-label="e eitWeb home">
         <span class="brand-mark" aria-hidden="true">e</span>
         <span>eitWeb</span>
       </a>
       <div class="topbar-actions">
         <span class="signed-in-as" id="signed-in-as"></span>
         <span class="milestone-message" id="milestone-message" aria-live="polite" hidden></span>
-        <button class="icon-button partner-toggle" id="partner-toggle" type="button" aria-label="Open progress" title="Progress"><span class="cycle-count" id="partner-cycle-count">0</span></button>
-        <a class="icon-button home-toggle" id="home-toggle" href="index.html" aria-label="Home" title="Home">⌂</a>
-        <button class="icon-button request-toggle" id="requests-toggle" type="button" aria-label="Open updates" title="Updates">
+        <button class="icon-button partner-toggle" id="partner-toggle" disabled type="button" aria-label="Open progress" title="Progress"><span class="cycle-count" id="partner-cycle-count">–</span></button>
+        <button class="icon-button home-toggle" id="home-toggle" type="button" aria-label="Home" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10H3zM10 20v-7h4v7"/></svg></button>
+        <button class="icon-button request-toggle" id="requests-toggle" disabled type="button" aria-label="Open updates" title="Updates">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
           <span class="request-count" id="request-count" hidden></span>
         </button>
         <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch color theme">
-          <span aria-hidden="true" class="theme-icon">☾</span>
+          <span class="sun"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></span><span class="moon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14a9 9 0 0 1-10.5-10.5A9 9 0 1 0 20.5 14Z"/></svg></span>
         </button>
-        <button class="text-button" id="sign-out" type="button">Sign out</button>
+        <button class="text-button" id="sign-out" type="button" aria-label="Sign out" title="Sign out"><span>Sign out</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m-1-8h13m-5-5 5 5-5 5"/></svg></button>
       </div>
-      <div class="milestone-confetti" id="milestone-confetti" aria-hidden="true" hidden><i style="--confetti-index:0;--confetti-left:5%;--confetti-hue:0" aria-hidden="true"></i><i style="--confetti-index:1;--confetti-left:42%;--confetti-hue:31" aria-hidden="true"></i><i style="--confetti-index:2;--confetti-left:79%;--confetti-hue:62" aria-hidden="true"></i><i style="--confetti-index:3;--confetti-left:16%;--confetti-hue:93" aria-hidden="true"></i><i style="--confetti-index:4;--confetti-left:53%;--confetti-hue:124" aria-hidden="true"></i><i style="--confetti-index:5;--confetti-left:90%;--confetti-hue:155" aria-hidden="true"></i><i style="--confetti-index:6;--confetti-left:27%;--confetti-hue:186" aria-hidden="true"></i><i style="--confetti-index:7;--confetti-left:64%;--confetti-hue:217" aria-hidden="true"></i><i style="--confetti-index:8;--confetti-left:1%;--confetti-hue:248" aria-hidden="true"></i><i style="--confetti-index:9;--confetti-left:38%;--confetti-hue:279" aria-hidden="true"></i><i style="--confetti-index:10;--confetti-left:75%;--confetti-hue:310" aria-hidden="true"></i><i style="--confetti-index:11;--confetti-left:12%;--confetti-hue:341" aria-hidden="true"></i><i style="--confetti-index:12;--confetti-left:49%;--confetti-hue:12" aria-hidden="true"></i><i style="--confetti-index:13;--confetti-left:86%;--confetti-hue:43" aria-hidden="true"></i><i style="--confetti-index:14;--confetti-left:23%;--confetti-hue:74" aria-hidden="true"></i><i style="--confetti-index:15;--confetti-left:60%;--confetti-hue:105" aria-hidden="true"></i><i style="--confetti-index:16;--confetti-left:97%;--confetti-hue:136" aria-hidden="true"></i><i style="--confetti-index:17;--confetti-left:34%;--confetti-hue:167" aria-hidden="true"></i><i style="--confetti-index:18;--confetti-left:71%;--confetti-hue:198" aria-hidden="true"></i><i style="--confetti-index:19;--confetti-left:8%;--confetti-hue:229" aria-hidden="true"></i></div>
     </header>
-
+    <div id="confetti" aria-hidden="true" hidden></div>
     <main class="dashboard-main">
-      <section class="intro" aria-labelledby="page-title">
-        <p class="eyebrow" id="intro-eyebrow">Your daily progress</p>
-        <h1 id="page-title"><span class="hero-line"><span class="hero-line-text" id="hero-line-one">Show up for yourself.</span></span><span class="hero-line hero-accent"><span class="hero-line-text" id="hero-line-two">One day at a time.</span></span></h1>
-        <p class="intro-copy">One check-in a day is all it takes.</p>
+      <section class="intro">
+        <p class="eyebrow" id="date"></p>
+        <h1><span><b>Show up for yourself.</b></span> <span><b>One day at a time.</b></span></h1>
       </section>
-
-      <p class="notice" id="dashboard-notice" role="status" aria-live="polite" hidden></p>
-      <dialog class="requests-dialog" id="requests-panel" aria-labelledby="requests-title"></dialog>
-      <dialog class="access-dialog" id="progress-access" aria-label="Progress">
-        <form id="progress-access-form" autocomplete="off">
-          <div class="access-field">
-            <input class="access-entry" id="progress-access-entry" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" enterkeyhint="go" autocomplete="off" aria-label="Entry" />
-            <button class="access-submit" type="submit" aria-label="Continue"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
+      <div id="error" role="alert" hidden><span></span><button type="button" id="retry">Reload</button></div>
+      <p id="loading" role="status">Loading your workouts…</p>
+      <section id="dashboard" aria-label="Workout progress" hidden>
+        <article class="card today">
+          <div class="row">
+            <div><p class="eyebrow" id="scope">Today</p><h2 id="name"></h2></div>
+            <span id="status"></span>
           </div>
-        </form>
-      </dialog>
-      <dialog class="past-day-dialog" id="past-day-dialog" aria-labelledby="past-day-title">
-        <form method="dialog" class="dialog-close-form"><button class="icon-button dialog-close" value="cancel" aria-label="Close">×</button></form>
-        <p class="eyebrow">A quick check with your partner</p>
-        <h2 id="past-day-title">Request a past-day change</h2>
-        <p class="dialog-copy" id="past-day-copy"></p>
-        <p class="dialog-status" id="past-day-status" role="status" aria-live="polite" hidden></p>
-        <div class="dialog-actions">
-          <button class="secondary-button" id="past-day-cancel" type="button">Cancel</button>
-          <button class="primary-button dialog-submit" id="past-day-send" type="button">Send request</button>
-        </div>
-      </dialog>
-      <section class="people-grid" id="people-grid" aria-label="Shared workout tracker">
-        <div class="loading-state" id="loading-state">
-          <span class="loading-dot" aria-hidden="true"></span>
-          <span>Getting your shared space ready…</span>
-        </div>
+          <div class="total"><strong id="total"></strong> <span>Total days</span></div>
+          <button type="button" class="primary-button" id="mark"><span></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        </article>
+        <article class="card cycle">
+          <div><h2>This cycle</h2><p id="cycle-copy"></p></div>
+          <div id="ring" role="progressbar" aria-label="This cycle" aria-valuemin="0">
+            <div><strong id="count"></strong><span id="target"></span></div>
+          </div>
+        </article>
+        <article class="card week">
+          <div class="row"><h2>Last 7 days</h2><span id="week-count"></span></div>
+          <ol id="strip"></ol>
+        </article>
+        <article class="card calendar">
+          <div class="row">
+            <h2 id="month" aria-live="polite"></h2>
+            <div class="switcher">
+              <button type="button" aria-label="Previous month" id="prev"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <button type="button" id="this-month">Today</button>
+              <button type="button" aria-label="Next month" id="next"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+            </div>
+          </div>
+          <div id="weekdays" aria-hidden="true"></div>
+          <div id="days" role="group" aria-labelledby="month"></div>
+          <div class="legend"><span>Done</span><span>Today</span><span id="pending-key" hidden>Pending</span></div>
+        </article>
       </section>
-      <p class="page-footnote">Every day is a fresh start.</p>
+      <p id="notice" role="status" hidden></p>
     </main>
+
+    <dialog id="progress-access" aria-label="Progress">
+      <form id="progress-access-form" autocomplete="off" novalidate>
+        <input id="progress-access-entry" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="Entry" autofocus />
+        <button class="primary-button" aria-label="Continue"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      </form>
+    </dialog>
+    <dialog id="past-day-dialog" aria-labelledby="past-title">
+      <button type="button" class="close" aria-label="Close"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+      <p class="eyebrow">Calendar edit</p>
+      <h2 id="past-title"></h2>
+      <p id="past-copy">Changes to earlier days need approval.</p>
+      <p id="past-error" role="alert" hidden></p>
+      <div class="actions"><button type="button" id="cancel">Cancel</button>
+        <button type="button" class="primary-button" id="send">Request change</button></div>
+    </dialog>
+    <dialog id="requests-panel" aria-labelledby="requests-title">
+      <button type="button" class="close" aria-label="Close"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+      <p class="eyebrow">Calendar</p>
+      <h2 id="requests-title">Pending edits</h2>
+      <div id="requests"></div>
+      <p role="status" id="decision-status"></p>
+    </dialog>
   </body>
 </html>
