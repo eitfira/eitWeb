@@ -1,6 +1,6 @@
 // Sign-in screen. Accounts must be created in Firebase Console by the owner.
 import { observeAuth, signIn, friendlyAuthError } from "./auth.js";
-import { initializeTheme } from "./ui.js";
+import { initializeTheme } from "./motion.js";
 
 const form = document.getElementById("login-form");
 const submitButton = document.getElementById("login-submit");
@@ -10,6 +10,7 @@ initializeTheme(document.getElementById("theme-toggle"));
 
 observeAuth((user) => {
   if (user) window.location.replace("index.html");
+  else submitButton.disabled = false;
 });
 
 form.addEventListener("submit", async (event) => {
@@ -23,7 +24,6 @@ form.addEventListener("submit", async (event) => {
 
   try {
     await signIn(email, password);
-    window.location.replace("index.html");
   } catch (error) {
     notice.textContent = friendlyAuthError(error);
     notice.hidden = false;

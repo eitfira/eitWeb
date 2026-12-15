@@ -1,152 +1,156 @@
-// DOM rendering, theme preference, and small formatting helpers.
-import { cycleWorkoutCounts, localDateKey, totalWorkoutDays } from "./workouts.js";
+import { localDateKey, shiftDay, milestoneProgress } from "./progress.js";
 
+export const byId = id => document.getElementById(id);
+const dayFormat = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" });
+const monthFormat = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-export function initializeTheme(button) {
-  const saved = localStorage.getItem("eitWeb-theme");
-  const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  setTheme(saved || (prefersDark ? "dark" : "light"), button);
-  button.addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    setTheme(next, button);
-  });
+const dateAtNoon = key => new Date(key + "T12:00:00");
+export const pretty = key => dayFormat.format(dateAtNoon(key));
+export function message(id, value = "") {
+  const el = byId(id);
+  if (el.textContent !== value) el.textContent = value;
+  el.hidden = !value;
 }
 
-function setTheme(theme, button) {
-  document.documentElement.dataset.theme = theme;
-  localStorage.setItem("eitWeb-theme", theme);
-  const isDark = theme === "dark";
-  button.setAttribute("aria-label", `Switch to ${isDark ? "light" : "dark"} mode`);
-  button.querySelector(".theme-icon").textContent = isDark ? "☀" : "☾";
-}
+byId("weekdays").innerHTML = weekdays.map(day => "<span>" + day + "</span>").join("");
 
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[character]);
-}
-
-function calendarMarkup(person, records, monthDate, currentUid, requests) {
-  const year = monthDate.getFullYear();
-  const month = monthDate.getMonth();
-  const firstDay = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const completed = new Set(records.filter((record) => record.done).map((record) => record.date));
-  const today = localDateKey();
-  const title = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(monthDate);
-  let cells = weekdays.map((day) => `<span class="weekday" role="columnheader">${day}</span>`).join("");
-
-  for (let blank = 0; blank < firstDay; blank += 1) {
-    cells += '<span class="calendar-empty" aria-hidden="true"></span>';
+// Keep controls and focus stable on live snapshots that don't change this month.
+function calendar(month, today, days, pending, editable) {
+  byId("month").textContent = monthFormat.format(month);
+  const year = month.getFullYear();
+  const length = new Date(year, month.getMonth() + 1, 0).getDate();
+  const grid = byId("days");
+  const cells = [];
+  let visiblePending = false;
+  for (let day = 1; day <= length; day++) {
+    const key = localDateKey(new Date(year, month.getMonth(), day));
+    const done = days.has(key);
+    const waiting = pending.has(key);
+    visiblePending ||= waiting;
+    const tag = editable && key < today ? "button" : "span";
+    const state = [done && "done", waiting && "waiting", key === today && "today", key > today && "future"].filter(Boolean).join(" ");
+    const label = pretty(key) + (done ? ", done" : key > today ? "" : ", no workout") + (waiting ? ", pending" : "");
+    const start = day === 1 ? 'style="grid-column:' + (month.getDay() + 1) + '"' : "";
+    const action = tag === "button" ? (waiting ? "View request for " : "Request a change for ") : "";
+    cells.push(`<${tag} class="${state}" data-day="${key}" ${start} aria-label="${action}${label}" ${key === today ? 'aria-current="date"' : ""}>${day}</${tag}>`);
   }
+  byId("pending-key").hidden = !visiblePending;
+  const html = cells.join("");
+  if (grid.source === html) return;
+  const focus = document.activeElement?.dataset.day;
+  grid.innerHTML = grid.source = html;
+  if (focus) grid.querySelector('[data-day="' + focus + '"]')?.focus({ preventScroll: true });
+}
 
-  for (let day = 1; day <= daysInMonth; day += 1) {
-    const date = localDateKey(new Date(year, month, day));
-    const isDone = completed.has(date);
-    const pending = requests.some((request) => request.fromUid === person.uid && request.date === date && request.status === "pending");
-    const classes = ["calendar-day", isDone ? "is-done" : "", date === today ? "is-today" : "", date > today ? "is-future" : "", pending ? "has-request" : ""]
-      .filter(Boolean)
-      .join(" ");
-    const label = `${person.name}, ${new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", year: "numeric" }).format(new Date(year, month, day))}: ${isDone ? "workout done" : "no workout recorded"}`;
-    const content = person.uid === currentUid && date < today
-      ? `<button class="calendar-day-button" type="button" data-action="past-day" data-uid="${person.uid}" data-date="${date}" aria-label="Request a change for ${escapeHTML(label)}">${day}</button>`
-      : `<span class="calendar-day-label">${day}</span>`;
-    cells += `<span class="${classes}" role="gridcell" aria-label="${escapeHTML(label)}">${content}</span>`;
+function week(today, days) {
+  let total = 0;
+  const strip = [];
+  for (let i = -6; i <= 0; i++) {
+    const key = shiftDay(today, i);
+    const done = days.has(key);
+    const date = dateAtNoon(key);
+    if (done) total++;
+    strip.push(`<li class="${done ? "done" : ""}" aria-label="${pretty(key)}, ${done ? "done" : "no workout"}">
+      ${weekdays[date.getDay()].slice(0, 2)}<span>${done ? "✓" : date.getDate()}</span></li>`);
   }
-
-  return `
-    <section class="calendar-section" aria-label="${escapeHTML(person.name)}'s monthly calendar">
-      <div class="calendar-heading">
-        <h3>Monthly calendar</h3>
-        <div class="month-switcher" aria-label="Choose calendar month">
-          <button class="month-button" type="button" data-action="month" data-uid="${person.uid}" data-delta="-1" aria-label="Previous month">‹</button>
-          <span class="month-title">${escapeHTML(title)}</span>
-          <button class="month-button" type="button" data-action="month" data-uid="${person.uid}" data-delta="1" aria-label="Next month">›</button>
-        </div>
-      </div>
-      <div class="calendar-grid" role="grid" aria-label="${escapeHTML(title)}">${cells}</div>
-      <p class="calendar-legend"><span class="legend-swatch" aria-hidden="true"></span> Workout done</p>
-    </section>`;
+  byId("strip").innerHTML = strip.join("");
+  message("week-count", total + (total === 1 ? " workout" : " workouts"));
 }
 
-function personCard(person, allRecords, currentUid, monthDate, busyUid, requests) {
-  const records = allRecords.filter((record) => record.uid === person.uid && record.done);
-  const today = localDateKey();
-  const cycleCounts = cycleWorkoutCounts(allRecords, today);
-  const doneToday = records.some((record) => record.date === today);
-  const isCurrentUser = person.uid === currentUid;
-  const roleLabel = person.role === "me" ? "ME" : "HER";
-  const statusLabel = doneToday ? "Done today" : "Not yet";
-  const cycleTotal = cycleCounts.get(person.uid) || 0;
-  const allTimeTotal = totalWorkoutDays(records);
-  const isBusy = busyUid === person.uid;
-  const todayButton = isCurrentUser
-    ? `<button class="primary-button mark-button ${doneToday ? "is-undo" : ""}" type="button" data-action="toggle" data-uid="${person.uid}" ${isBusy ? "disabled" : ""}>
-        <span>${isBusy ? "Saving…" : doneToday ? "Undo today’s mark" : "Mark today as done"}</span><span class="mark-arrow" aria-hidden="true">${doneToday ? "↶" : "→"}</span>
-      </button>`
-    : '<p class="read-only-note"><span class="lock-mark" aria-hidden="true">⌑</span> Only they can update this card.</p>';
-
-  return `
-    <article class="person-card" data-role="${person.role}">
-      <div class="person-heading">
-        <div class="person-heading-copy">
-          <p class="person-label">${roleLabel}</p>
-          <h2 class="person-name">${escapeHTML(person.name)}</h2>
-        </div>
-        <span class="today-pill ${doneToday ? "is-done" : ""}"><span class="pill-dot" aria-hidden="true"></span>${statusLabel}</span>
-      </div>
-      <div class="metrics">
-        <div class="metric"><span class="metric-value">${cycleTotal}</span><span class="metric-label">This cycle</span></div>
-        <div class="metric"><span class="metric-value">${allTimeTotal}</span><span class="metric-label">Total days</span></div>
-      </div>
-      ${todayButton}
-      ${calendarMarkup(person, records, monthDate, currentUid, requests)}
-    </article>`;
+function celebrate(result, uid) {
+  const won = result?.uid === uid;
+  const layer = byId("confetti");
+  layer.hidden = !won;
+  byId("partner-toggle").classList.toggle("spark", Boolean(result && !won));
+  message("milestone-message", !result ? "" : won
+    ? result.target + " workouts complete!" : "A fresh 15 starts today.");
+  if (won && !layer.childElementCount) {
+    for (let i = 0; i < 38; i++) {
+      const piece = document.createElement("i");
+      piece.style.left = (i * 37 % 100) + "%";
+      piece.style.top = (i * 23 % 98) + "%";
+      piece.style.animationDelay = -(i % 11) + "s";
+      piece.style.rotate = i * 71 + "deg";
+      layer.append(piece);
+    }
+  }
 }
 
-export function renderDashboard({ container, people, records, currentUid, months, busyUid, notice, requests }) {
-  // Put the signed-in person's card first on desktop and mobile, while each
-  // profile keeps its permanent ME or HER identity label.
-  const orderedPeople = [...people].sort((first, second) => {
-    if (first.uid === currentUid) return -1;
-    if (second.uid === currentUid) return 1;
-    return 0;
-  });
-
-  container.innerHTML = orderedPeople.map((person) => {
-    const selectedMonth = months[person.uid] || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    return personCard(person, records, currentUid, selectedMonth, busyUid, requests);
-  }).join("");
-
-  const noticeElement = document.getElementById("dashboard-notice");
-  noticeElement.textContent = notice || "";
-  noticeElement.hidden = !notice;
+export function dashboard({ today, uid, other, privateView, records, names, month, saving, requests, loadingEdits }) {
+  const shown = privateView ? other : uid;
+  const { counts, days, target, result } = milestoneProgress(records, today, [uid, other]);
+  const history = days.get(shown);
+  const count = counts.get(shown);
+  const done = history.has(today);
+  const pending = new Set(requests.filter(r => r.fromUid === shown && r.status === "pending").map(r => r.date));
+  message("date", dateAtNoon(today).toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" }));
+  message("scope", privateView ? "Progress" : "Today");
+  message("signed-in-as", names[uid]);
+  message("name", names[shown]);
+  message("partner-cycle-count", String(counts.get(other)));
+  byId("partner-toggle").setAttribute("aria-label", "Open progress " + counts.get(other));
+  byId("partner-toggle").disabled = false;
+  byId("partner-toggle").hidden = privateView;
+  byId("home-toggle").hidden = !privateView;
+  byId("requests-toggle").disabled = loadingEdits;
+  message("total", String(history.size));
+  message("status", done ? "Done today" : "Not yet");
+  byId("status").classList.toggle("done", done);
+  const mark = byId("mark");
+  mark.hidden = privateView;
+  mark.disabled = saving;
+  mark.classList.toggle("undo", done);
+  mark.firstElementChild.textContent = saving ? "Saving…" : done ? "Undo today’s workout" : "Mark today as done";
+  message("count", String(count));
+  message("target", "/ " + target);
+  byId("ring").style.setProperty("--progress", count / target * 100 + "%");
+  byId("ring").setAttribute("aria-valuenow", count);
+  byId("ring").setAttribute("aria-valuemax", target);
+  message("cycle-copy", count === target ? "All " + target + " workouts logged." :
+    count === 0 ? "One workout to get started." : (target - count) + " to go.");
+  byId("ring").classList.toggle("compact", target >= 100);
+  week(today, history);
+  calendar(month, today, history, pending, !privateView && !loadingEdits);
+  celebrate(privateView ? null : result, uid);
+  byId("loading").hidden = true;
+  byId("dashboard").hidden = false;
 }
 
-export function renderRequests({ container, requests, people, currentUid, busy }) {
-  const pending = requests.filter((request) => request.status === "pending");
-  const senderName = (uid) => people.find((person) => person.uid === uid)?.name || "Your partner";
-  const badge = document.getElementById("request-count");
-  const received = pending.filter((request) => request.toUid === currentUid);
-  badge.textContent = received.length ? String(received.length) : "";
-  badge.hidden = received.length === 0;
-  container.innerHTML = `<div class="requests-header"><div><p class="eyebrow">Shared decisions</p><h2 id="requests-title">Past day requests</h2></div><button class="icon-button dialog-close" type="button" id="close-requests" aria-label="Close requests">×</button></div>
-    <section><h3>Needs your decision ${received.length ? `(${received.length})` : ""}</h3>${received.length ? received.map((item) => `<article class="request-item"><p><strong>${escapeHTML(senderName(item.fromUid))}</strong> asks to ${item.done ? "mark" : "remove"} the workout for <strong>${escapeHTML(item.date)}</strong>.</p><div><button type="button" data-request="${item.id}" data-decision="approve" ${busy ? "disabled" : ""}>Approve</button><button type="button" data-request="${item.id}" data-decision="decline" ${busy ? "disabled" : ""}>Decline</button></div></article>`).join("") : `<p class="requests-empty">No requests waiting for you.</p>`}</section>`;
-  container.querySelector("#close-requests").addEventListener("click", () => {
-    if (typeof container.close === "function" && container.open) container.close();
-    else container.removeAttribute("open");
-  });
-}
-
-export function changeMonth(monthDate, delta) {
-  return new Date(monthDate.getFullYear(), monthDate.getMonth() + delta, 1);
-}
-
-export function showSetupError(message) {
-  const loading = document.getElementById("loading-state");
-  if (loading) loading.remove();
-  const notice = document.getElementById("dashboard-notice");
-  notice.textContent = message;
-  notice.hidden = false;
+// Use DOM properties for request identifiers. Only pending items are presented.
+export function inbox(items, uid, unlocked, busy) {
+  const list = byId("requests");
+  const pending = items.filter(r => r.status === "pending").sort((a,b) => b.date.localeCompare(a.date));
+  const received = pending.filter(r => r.toUid === uid);
+  message("request-count", received.length ? String(received.length) : "");
+  if (!byId("requests-panel").open) return;
+  const focused = document.activeElement;
+  const index = [...list.querySelectorAll("button")].indexOf(focused);
+  list.replaceChildren();
+  if (!pending.length) list.textContent = "No edits pending.";
+  for (const item of pending) {
+    const incoming = item.toUid === uid;
+    if (incoming && !unlocked) continue;
+    const article = document.createElement("article");
+    article.textContent = pretty(item.date) + " · " + (item.done ? "Add workout" : "Remove workout");
+    const actions = document.createElement("div");
+    if (incoming) {
+      for (const label of ["Approve", "Decline"]) {
+        const button = document.createElement("button");
+        button.textContent = label;
+        button.disabled = busy;
+        button.dataset.request = item.id;
+        button.dataset.decision = label;
+        actions.append(button);
+      }
+    } else actions.textContent = "Awaiting approval";
+    article.append(actions);
+    list.append(article);
+  }
+  if (received.length && !unlocked) {
+    const review = document.createElement("button");
+    review.id = "review";
+    review.textContent = "Review pending edits (" + received.length + ")";
+    list.prepend(review);
+  }
+  if (index >= 0) (list.querySelectorAll("button")[index] || byId("requests-panel").querySelector(".close")).focus();
 }
