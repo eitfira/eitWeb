@@ -1,0 +1,80 @@
+/* Same capsule at rest and in flight. Keep the old header's footprint. */
+.brand .brand-mark {
+  position:relative;
+  background:none;
+  box-shadow:none;
+  font-size:0;
+}
+.brand-mark::after {
+  content:"";
+  position:absolute;
+  inset:-12%;
+  background:url("../assets/flight.png") center/contain no-repeat;
+  transition:transform .42s var(--ease);
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .brand:hover .brand-mark::after { transform:translate(2px,-2px) }
+}
+
+/* A small bright core and two fading filaments follow the 39° tilt of the glass. */
+.phoenix-flight {
+  position:fixed;
+  pointer-events:none;
+  inset:0;
+  overflow:hidden;
+  z-index:60;
+  display:grid;
+  place-items:center;
+  background:radial-gradient(ellipse 64% 62% at center,var(--page) 0%,transparent 100%);
+  animation:flight-veil 840ms ease both;
+}
+.phoenix-flight > span {
+  position:relative;
+  width:clamp(112px,32vmin,186px);
+  aspect-ratio:1;
+  animation:phoenix-rise 840ms both;
+}
+.phoenix-flight img { display:block; width:100%; height:auto }
+.phoenix-flight > span::before,
+.phoenix-flight > span::after {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  pointer-events:none;
+}
+.phoenix-flight > span::before {
+  inset:-48%;
+  background:radial-gradient(closest-side,#ffbd6559,#e31b1226 50%,transparent);
+  animation:ember-light 840ms ease-out both;
+}
+.phoenix-flight > span::after {
+  left:27%;
+  top:78%;
+  width:4%;
+  height:190%;
+  transform-origin:50% 0;
+  background:linear-gradient(#ffefce,#ff6b27a8 23%,transparent 90%) left/30% 100% no-repeat,
+    linear-gradient(#ffc877,#e31b1280 30%,transparent 65%) right/14% 100% no-repeat;
+  animation:ember-tail 840ms both;
+}
+@keyframes flight-veil {
+  0%,100% { opacity:0 }
+  22%,66% { opacity:1 }
+}
+@keyframes phoenix-rise {
+  0% { transform:translate3d(-46vmin,57vmin,0) scale(.54); animation-timing-function:cubic-bezier(.13,.78,.26,1) }
+  46% { transform:translate3d(-2%,3%,0) scale(1); animation-timing-function:ease-in }
+  60% { transform:translate3d(3%,-4%,0) scale(1.03); animation-timing-function:cubic-bezier(.66,0,.88,.42) }
+  100% { transform:translate3d(57vmin,-71vmin,0) scale(.58) }
+}
+@keyframes ember-light {
+  0%,100% { transform:scale(.5); opacity:0 }
+  52% { transform:scale(1); opacity:1 }
+}
+@keyframes ember-tail {
+  0%,100% { transform:rotate(39deg) scaleY(1); opacity:.84 }
+  42%,60% { transform:rotate(39deg) scaleY(.08); opacity:0 }
+}
+@media (prefers-reduced-motion:reduce) {
+  .phoenix-flight { display:none }
+}
