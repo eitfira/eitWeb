@@ -6,14 +6,19 @@
     <meta name="theme-color" content="#08090d" />
     <meta name="description" content="Your daily workout calendar and progress." />
     <title>Sign in — eitWeb</title>
-    <link rel="icon" href="icon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="assets/phoenix-48.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/phoenix-180.png" />
+    <link rel="manifest" href="site.webmanifest" />
+    <link rel="preload" href="assets/flight.png" as="image" />
     <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/phoenix.css" />
+    <script defer src="js/flight.js"></script>
     <script type="module" src="js/login.js"></script>
   </head>
   <body class="page page-login">
     <header class="topbar login-topbar">
-      <a class="brand" href="login.html" aria-label="e eitWeb sign in">
-        <span class="brand-mark" aria-hidden="true">e</span>
+      <a class="brand" href="login.html" aria-label="eitWeb sign in">
+        <span class="brand-mark" aria-hidden="true"></span>
         <span>eitWeb</span>
       </a>
       <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch color theme">
@@ -23,7 +28,6 @@
 
     <main class="login-main">
       <section class="login-card" aria-labelledby="login-title">
-        <div class="login-sparkle" aria-hidden="true">✳</div>
         <p class="eyebrow">Daily workouts</p>
         <h1 id="login-title">Welcome back</h1>
         <p class="login-copy">Sign in to track today’s workout.</p>
