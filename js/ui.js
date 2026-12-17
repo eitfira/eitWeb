@@ -76,7 +76,12 @@ function celebrate(result, uid) {
   }
 }
 
-export function dashboard({ today, uid, other, privateView, records, names, month, saving, requests, loadingEdits }) {
+export function dashboard(state) {
+  const paint = () => paintDashboard(state);
+  if (!window.eitFlight?.switchView(state.privateView, paint)) paint();
+}
+
+function paintDashboard({ today, uid, other, privateView, records, names, month, saving, requests, loadingEdits }) {
   const shown = privateView ? other : uid;
   const { counts, days, target, result } = milestoneProgress(records, today, [uid, other]);
   const history = days.get(shown);

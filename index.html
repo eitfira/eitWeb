@@ -6,13 +6,15 @@
     <meta name="theme-color" content="#08090d" />
     <meta name="description" content="Your daily workout calendar and progress." />
     <title>eitWeb — daily progress</title>
-    <link rel="icon" type="image/png" sizes="48x48" href="assets/phoenix-48.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="assets/phoenix-180.png" />
-    <link rel="manifest" href="site.webmanifest" />
+    <link rel="icon" type="image/png" sizes="48x48" href="assets/phoenix-48.png?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/phoenix-180.png?v=2" />
+    <link rel="manifest" href="site.webmanifest?v=2" />
     <link rel="preload" href="assets/flight.png" as="image" />
+    <link rel="preload" href="assets/phoenix-512.png?v=2" as="image" />
     <link rel="stylesheet" href="css/style.css" />
-    <link rel="stylesheet" href="css/phoenix.css" />
-    <script defer src="js/flight.js"></script>
+    <link rel="stylesheet" href="css/phoenix.css?v=2" />
+    <script>if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("igniting");</script>
+    <script defer src="js/flight.js?v=2" onerror="document.documentElement.classList.remove('igniting')"></script>
     <script type="module" src="js/app.js"></script>
   </head>
   <body class="page page-dashboard" data-view="home">

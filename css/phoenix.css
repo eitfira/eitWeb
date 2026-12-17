@@ -16,65 +16,27 @@
   .brand:hover .brand-mark::after { transform:translate(2px,-2px) }
 }
 
-/* A small bright core and two fading filaments follow the 39° tilt of the glass. */
-.phoenix-flight {
-  position:fixed;
-  pointer-events:none;
-  inset:0;
-  overflow:hidden;
-  z-index:60;
-  display:grid;
-  place-items:center;
-  background:radial-gradient(ellipse 64% 62% at center,var(--page) 0%,transparent 100%);
-  animation:flight-veil 840ms ease both;
+/* Cover the first paint while the scene boots. Fail open if a script is blocked. */
+@media (prefers-reduced-motion:no-preference) {
+  html.igniting::before {
+    content:""; position:fixed; inset:0; z-index:90; background:#08090d;
+    pointer-events:none; animation:boot-limit 18s step-end forwards;
+  }
+  @keyframes boot-limit { to { visibility:hidden } }
+  html.flying { overflow:hidden }
+  html.flying .intro b,html.flying .arrive,html.flying .login-card { animation-play-state:paused }
+  html.docking .brand span+span { opacity:0 }
+  .flight-stage { position:fixed; inset:0; z-index:100; overflow:hidden; touch-action:none }
+  .flight-stage::before {
+    content:""; position:absolute; inset:0; background:#08090d;
+    opacity:var(--veil,1);
+  }
+  .flight-stage.crossing::before {
+    background:#08090d94;
+    -webkit-backdrop-filter:blur(17px); backdrop-filter:blur(17px);
+  }
+  .flight-stage canvas { position:absolute; inset:0; width:100%; height:100% }
+  html.leaving body { filter:blur(14px); opacity:.65 }
+  html.leaving body { transition:filter .2s ease, opacity .2s ease }
 }
-.phoenix-flight > span {
-  position:relative;
-  width:clamp(112px,32vmin,186px);
-  aspect-ratio:1;
-  animation:phoenix-rise 840ms both;
-}
-.phoenix-flight img { display:block; width:100%; height:auto }
-.phoenix-flight > span::before,
-.phoenix-flight > span::after {
-  content:"";
-  position:absolute;
-  z-index:-1;
-  pointer-events:none;
-}
-.phoenix-flight > span::before {
-  inset:-48%;
-  background:radial-gradient(closest-side,#ffbd6559,#e31b1226 50%,transparent);
-  animation:ember-light 840ms ease-out both;
-}
-.phoenix-flight > span::after {
-  left:27%;
-  top:78%;
-  width:4%;
-  height:190%;
-  transform-origin:50% 0;
-  background:linear-gradient(#ffefce,#ff6b27a8 23%,transparent 90%) left/30% 100% no-repeat,
-    linear-gradient(#ffc877,#e31b1280 30%,transparent 65%) right/14% 100% no-repeat;
-  animation:ember-tail 840ms both;
-}
-@keyframes flight-veil {
-  0%,100% { opacity:0 }
-  22%,66% { opacity:1 }
-}
-@keyframes phoenix-rise {
-  0% { transform:translate3d(-46vmin,57vmin,0) scale(.54); animation-timing-function:cubic-bezier(.13,.78,.26,1) }
-  46% { transform:translate3d(-2%,3%,0) scale(1); animation-timing-function:ease-in }
-  60% { transform:translate3d(3%,-4%,0) scale(1.03); animation-timing-function:cubic-bezier(.66,0,.88,.42) }
-  100% { transform:translate3d(57vmin,-71vmin,0) scale(.58) }
-}
-@keyframes ember-light {
-  0%,100% { transform:scale(.5); opacity:0 }
-  52% { transform:scale(1); opacity:1 }
-}
-@keyframes ember-tail {
-  0%,100% { transform:rotate(39deg) scaleY(1); opacity:.84 }
-  42%,60% { transform:rotate(39deg) scaleY(.08); opacity:0 }
-}
-@media (prefers-reduced-motion:reduce) {
-  .phoenix-flight { display:none }
-}
+@media (prefers-reduced-motion:reduce) { .flight-stage { display:none } }
